@@ -67,7 +67,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 .notes kbd{font:13px ui-monospace,monospace;background:light-dark(#fff,#2a2e2c);padding:1px 5px;border-radius:4px}
 </style>
 <main>
-<header><h1>Frame Shift</h1><span>prototype v0.9</span></header>
+<header><h1>Frame Shift</h1><span>prototype v1.1</span></header>
 <div class="dev">
  <div class="bez"><div class="scr">
   <canvas id="scr" width="256" height="224"></canvas>
@@ -97,8 +97,8 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
  <h2>How to play</h2>
  <p>Walk with the D-pad (or arrow keys / WASD). Bump into doors to enter. Tap the text box or press <kbd>A</kbd> / <kbd>Enter</kbd> to continue. START (or <kbd>M</kbd>) shows your stats and gear.</p>
  <p>Battles use an active time bar: when yours fills, pick Attack, Defend, Skill (free, but has a cooldown) or Technique (costs energy). You're fully repaired after every fight, and you keep some cash even when you lose.</p>
- <p>Dice mode (on by default, toggle in START): every attack rolls a d20 plus an attack bonus against the target's Armour Class. ATK raises your bonus and damage, DEF raises your Armour Class and soaks a little damage. A natural 20 is a double-damage crit, a natural 1 always misses.</p>
- <p>Your apartment door is the orange one: equip parts and talk to Kip there. The teal awning next door is the parts shop. The game autosaves as you play, in this browser. Tap Continue on the title screen to pick up where you left off.</p>
+ <p>Damage works like the Pokémon games: power × your ATK against their DEF, a bit of random spread, and a 1-in-16 chance of a critical hit. Heavy skills hit harder but can miss (85-90% accuracy). Level matters too, so higher-level bots hit harder.</p>
+ <p>Your apartment door is the orange one: equip parts and talk to your robot pet there. The teal awning next door is the parts shop. The game autosaves as you play, in this browser. Tap Continue on the title screen to pick up where you left off.</p>
  <button class="pb" id="gotit">Got it</button>
 </section>
 </main>
@@ -118,6 +118,9 @@ const PARTS={
  arms:{dog:{p:0,s:{atk:2},k:{n:'Bite',m:1.8,cd:3}},mantis:{p:400,s:{atk:6},k:{n:'Scythe',m:2.4,cd:3}},gorilla:{p:750,s:{atk:9},k:{n:'Ground Pound',m:1.5,cd:3,all:1}},scorpion:{p:1100,s:{atk:7},k:{n:'Tail Spear',m:3,cd:4}},hawk:{p:500,s:{atk:4,spd:2},k:{n:'Dive Talon',m:2,cd:2}},rhino:{p:950,s:{atk:5,def:3},k:{n:'Gore Charge',m:2.8,cd:4}},pom:{p:250,s:{atk:3},k:{n:'Fluff Frenzy',m:.8,hits:3,cd:3}},goose:{p:600,s:{atk:4},k:{n:'Wing Slap',m:1.4,cd:3,stun:1}},coon:{p:900,s:{atk:6},k:{n:'Casual Swat',m:2.2,cd:3,wild:1}}},
  legs:{dog:{p:0,s:{spd:3}},cheetah:{p:450,s:{spd:9}},turtle:{p:350,s:{spd:-2,def:6,hp:25}},hawk:{p:650,s:{spd:6,atk:3}},rhino:{p:800,s:{hp:35,def:4,atk:2,spd:-1}},mantis:{p:550,s:{spd:5,atk:4}},pom:{p:180,s:{spd:5}},goose:{p:420,s:{spd:4,def:2}},coon:{p:650,s:{hp:20,def:3,spd:-1},pas:{shrug:.1}}}
 };
+Object.defineProperty(ANI.dog,'n',{get(){return S.g=='girl'?'Cat':'Dog'}});
+Object.defineProperty(PARTS.head.dog.t,'n',{get(){return S.g=='girl'?'Hiss Beam':'Howl Beam'}});
+Object.defineProperty(PARTS.arms.dog.k,'n',{get(){return S.g=='girl'?'Claw':'Bite'}});
 const SLOTS=['head','core','arms','legs'],SN={head:'Head',core:'Core',arms:'Arms',legs:'Legs'};
 const EN={
  vac:{n:'Vac-Bot',spr:'vac',c:'#d04a4a',hp:22,atk:7,def:2,spd:8,xp:6,cash:15},
@@ -132,8 +135,8 @@ const EN={
  sec:{n:'Sec-Unit',spr:'sec',c:'#5060a0',hp:40,atk:13,def:7,spd:11,xp:9,cash:22,big:1},
  riot:{n:'Riot Drone',spr:'drone',c:'#a03050',hp:30,atk:13,def:6,spd:18,xp:9,cash:22},
  vac3:{n:'Janitor Unit',spr:'vac',c:'#7a40a0',hp:44,atk:12,def:8,spd:10,xp:9,cash:22},
- halo:{n:'HALO-9',boss:'halo',hp:850,atk:34,def:17,spd:15,xp:1500,cash:3000,big:1,fixed:1,bn:'NOVA BURST',bm:3},
- vend:{n:'VEND-0',boss:'vend',hp:1150,atk:40,def:21,spd:14,xp:1200,cash:1500,big:1,fixed:1,bn:'CAN BARRAGE',bm:3.5}
+ halo:{n:'HALO-9',boss:'halo',L:22,hp:560,atk:34,def:17,spd:15,xp:1500,cash:3000,big:1,fixed:1,bn:'NOVA BURST',bm:3},
+ vend:{n:'VEND-0',boss:'vend',L:22,hp:760,atk:40,def:21,spd:14,xp:1200,cash:1500,big:1,fixed:1,bn:'CAN BARRAGE',bm:3.5}
 };
 const ZN={
  n:{n:'Back Alleys',lv:[1,3],e:['vac','drone','parcel'],sky:['#3a2f5a','#d06a6a'],gr:'#4a4a58'},
@@ -148,12 +151,14 @@ const SPR={
  sec:["....kkkk....","...krrrrk...","...keeeek...","...krrrrk...","..kkkkkkkk..",".kmrrrrrrmk.",".kmrrrrrrmk.",".km.rrrr.mk.","....kkkk....","....rr.rr...","....rr.rr...","...kkk.kkk.."],
  hero:["....hhhh....","...hhhhhh...","...hssssh...","...sksssk...","...ssssss...","....ssss....","..jjjjjjjj..",".jjjjjjjjjj.",".sjjjjjjjjs.",".s.jjjjjj.s.","...pppppp...","...pp..pp...","...pp..pp...","..ww....ww.."],
  heroG:["....hhhh....","...hhhhhh...","..hhhssshh..","..hsksssksh.","..hssssssh..","..h.ssss.h..","..hjjjjjjh..",".jjjjjjjjjj.",".sjjjjjjjjs.",".s.jjjjjj.s.","...pppppp...","...pp..pp...","...pp..pp...","..ww....ww.."],
+ cat:["..t.....k.k.","..t....kgkgk","..tt...kgggk","...t...gegeg","...tgggggggk","...ggggggg..","...gtttttg..","...gg...gg..","...kk...kk.."],
  kip:["..........t.",".........tt.","........kggk","tt......gegg",".tgggggggggk","..gggggggg..","..gtttttttg.","..gg....gg..","..kk....kk.."]
 };
 const HPAL={k:KC,h:'#3b2a20',s:'#f1c27d',j:'#e8613a',p:'#34406b',w:'#f4f4f4'};
 const HPALG=Object.assign({},HPAL,{h:'#6a2f1c',j:'#2fb5a6',p:'#3a2f5a'});
 const heroSpr=()=>S.g=='girl'?[SPR.heroG,HPALG]:[SPR.hero,HPAL];
-const KPAL={k:KC,g:'#c9d1d9',t:TE,e:'#7ff7e6'};
+const KPAL={k:KC,g:'#c9d1d9',t:TE,e:'#7ff7e6'},CPAL={k:KC,g:'#e8a24a',t:'#fff0d6',e:'#7ff7e6'};
+const petSpr=()=>S.g=='girl'?[SPR.cat,CPAL]:[SPR.kip,KPAL];
 
 /* ---------- save ---------- */
 const NEW=()=>({lv:1,xp:0,cash:0,own:{head:['dog'],core:['dog'],arms:['dog'],legs:['dog']},eq:{head:'dog',core:'dog',arms:'dog',legs:'dog'},x:6,y:6,f:{},kicks:0,dice:1,g:'boy',name:''});
@@ -244,6 +249,7 @@ function drawMech(x,y,eq,sc=1,t=0){
  else if(H=='coon'){R(KC,-7,-45,18,15);R(HA.c,-6,-44,16,13);Tr(KC,-7,-44,-4,-53,-1,-44);Tr(KC,4,-44,7,-53,10,-44);R(HA.d,-5,-48,1,4);R(HA.d,6,-48,1,4);R(HA.d,-2,-44,8,2);R('#e8dcc8',5,-37,7,5);R(HA.x,3,-41,3,2);R(KC,4,-41,1,2);R('#fff',12,-37,4,1);R('#fff',12,-35,4,1)}
  else if(H=='mantis'){Tr(KC,-8,-47,12,-47,2,-30);Tr(HA.c,-5,-45,9,-45,2,-33);R('#e8ffe0',4,-43,3,3);R(KC,-4,-53,1,7);R(KC,6,-53,1,7)}
  else if(H=='rhino'){R(KC,-6,-44,16,13);R(HA.c,-5,-43,14,11);Tr('#e8e2d0',9,-38,16,-49,12,-36);R(TE,2,-40,3,2)}
+ else if(H=='dog'&&S.g=='girl'){R(KC,-6,-44,15,13);R(HA.c,-5,-43,13,11);Tr(KC,-6,-44,-4,-53,0,-44);Tr(KC,3,-44,7,-53,9,-44);Tr(HA.c,-5,-44,-4,-51,-1,-44);Tr(HA.c,4,-44,6,-51,8,-44);R('#ffb3dc',-4,-47,1,2);R('#ffb3dc',5,-47,1,2);R(KC,7,-40,2,2);R(TE,3,-40,3,2);R('#ffb3dc',10,-37,2,1);R('#fff',9,-35,5,1);R('#fff',9,-33,5,1)}
  else {R(KC,-6,-44,15,13);R(HA.c,-5,-43,13,11);Tr(HA.d,-5,-43,-2,-49,1,-43);Tr(HA.d,2,-43,5,-49,7,-43);R(KC,7,-39,7,7);R(HA.c,8,-38,5,5);R(KC,12,-38,1,2);R(TE,3,-40,3,2)}
  X.restore();
 }
@@ -268,12 +274,13 @@ const K={x:6,y:6,fx:6,fy:6};
 const D={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
 const msgEl=$('#msg'),dlgEl=$('#dlg'),panel=$('#panel');
 let msgT=0;
-const msg=s=>{msgEl.textContent=s;msgEl.style.display='block';msgT=Math.max(2.2,s.length/22)};
+const kn=()=>S.g=='girl'?'Mochi':'Kip',K2=t=>String(t).replace(/\bKIP\b/g,kn().toUpperCase()).replace(/\bKip\b/g,kn());
+const msg=s=>{msgEl.textContent=K2(s);msgEl.style.display='block';msgT=Math.max(2.2,s.length/22)};
 function dialog(lines,cb){dlgQ=lines.slice();dlgCb=cb||null;held=null;nextDlg()}
-function nextDlg(){if(!dlgQ.length){dlgEl.style.display='none';const c=dlgCb;dlgCb=null;if(c)c();return}dlgEl.textContent=dlgQ.shift();dlgEl.style.display='block'}
+function nextDlg(){if(!dlgQ.length){dlgEl.style.display='none';const c=dlgCb;dlgCb=null;if(c)c();return}dlgEl.textContent=K2(dlgQ.shift());dlgEl.style.display='block'}
 const dlgOpen=()=>dlgEl.style.display=='block';
 const panelOpen=()=>panel.style.display=='block';
-function showPanel(h){panel.innerHTML=h;panel.style.display='block';panel.scrollTop=0;held=null}
+function showPanel(h){panel.innerHTML=K2(h);panel.style.display='block';panel.scrollTop=0;held=null}
 function closePanel(){panel.style.display='none'}
 function hud(){const z=ZN[tile(P.x,P.y)];$('#h1').textContent=`Lv ${S.lv} · XP ${S.xp}/${need(S.lv)}`;$('#h2').textContent='$'+S.cash;$('#h3').textContent=z?z.n:(P.y<16&&P.x<22?'Home block':'Streets')}
 function ctl(b){$('#pad').style.display=b?'none':'flex';$('#cmd').style.display=b?'block':'none';$('#hud').style.display=b?'none':'flex';$('#stbtn').style.display=b?'none':'block'}
@@ -288,7 +295,7 @@ function pdesc(sl,k){const p=PARTS[sl][k],s=Object.entries(p.s).map(([a,b])=>a.t
  if(p.pas)x+=` · Passive: ${Math.round(p.pas.shrug*100)}% chance to shrug off a hit`;return s+x}
 function sdiff(sl,k){const cur=PARTS[sl][S.eq[sl]].s,nw=PARTS[sl][k].s,ks=new Set([...Object.keys(cur),...Object.keys(nw)]);const o=[];for(const q of ks){const d=(nw[q]||0)-(cur[q]||0);if(d)o.push(`<span style="color:${d>0?'#7be08a':'#ff8a8a'}">${q.toUpperCase()} ${d>0?'+':''}${d}</span>`)}return o.length?'vs equipped: '+o.join(' '):'same stats as equipped'}
 const sline=()=>{const s=stats();return `HP ${s.hp} · ATK ${s.atk} · DEF ${s.def} · SPD ${s.spd} · EN ${s.en}${S.f.oc?' · OVERCLOCKED':''}`};
-function pickLook(){panel.style.background='';showPanel(`<h3>Who's the pilot?</h3><p class="sub">You can change this any time at home.</p><div style="display:flex;gap:10px"><button class="pb" data-a="pick" data-k="boy" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('boy')}" width="48" height="56" style="image-rendering:pixelated" alt="">Boy</button><button class="pb" data-a="pick" data-k="girl" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('girl')}" width="48" height="56" style="image-rendering:pixelated" alt="">Girl</button></div>`)}
+function pickLook(){panel.style.background='';showPanel(`<h3>Who's the pilot?</h3><p class="sub">Boy gets Kip the robot dog, girl gets Mochi the robot cat. You can change it any time at home.</p><div style="display:flex;gap:10px"><button class="pb" data-a="pick" data-k="boy" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('boy')}" width="48" height="56" style="image-rendering:pixelated" alt="">Boy</button><button class="pb" data-a="pick" data-k="girl" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('girl')}" width="48" height="56" style="image-rendering:pixelated" alt="">Girl</button></div>`)}
 let nameCtx={g:'boy',fresh:1};
 function nameScreen(fresh,g){nameCtx={g,fresh};showPanel(`<h3>${fresh?"What's your name?":'Change name'}</h3><p class="sub">Kip and everyone in Harbour City will call you this. Up to 12 letters.</p><input id="nm" maxlength="12" value="${fresh?'':esc(S.name||'')}" placeholder="Pilot" autocomplete="off" autocapitalize="words" spellcheck="false" style="width:100%;font:inherit;font-size:20px;padding:10px 12px;border-radius:6px;border:2px solid #fff;background:#0d0c14;color:#fff;margin:0 0 10px"><button class="pb mb" data-a="name">${fresh?'Start game':'Save name'}</button>${fresh?'':'<button class="pb mb alt" data-a="home">Cancel</button>'}`);
  const i=document.getElementById('nm');i.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();document.querySelector('[data-a=name]').click()}});setTimeout(()=>{try{i.focus()}catch(e){}},50)}
@@ -310,7 +317,7 @@ function status(){let h=`<h3>Status</h3><p class="sub">${esc(nm())} · Lv ${S.lv
  for(const sl of SLOTS){const k=S.eq[sl];h+=`<div class="row"><div><b>${SN[sl]}: ${ANI[k].n}</b><small>${pdesc(sl,k)}</small></div></div>`}
  h+=`<div class="row"><div><b>Techniques</b><small>Patch Up (6 EN, heal 30%) · ${PARTS.head[S.eq.head].t.n}</small></div></div>`;
  if(shrug())h+=`<div class="row"><div><b>Unbothered</b><small>${Math.round(shrug()*100)}% chance to shrug off any hit</small></div></div>`;
- showPanel(h+`<p class="sub" style="margin-top:8px">Change parts at home or Rustbucket Parts. Game autosaves.</p><button class="pb mb" data-a="dice">Dice rolls (d20): ${S.dice?'ON':'OFF'}</button>`+'<button class="pb mb" data-a="help">How to play</button><button class="pb mb alt" data-a="close">Close</button>')}
+ showPanel(h+`<p class="sub" style="margin-top:8px">Change parts at home or Rustbucket Parts. Game autosaves.</p>`+'<button class="pb mb" data-a="help">How to play</button><button class="pb mb alt" data-a="close">Close</button>')}
 function kipLine(){const L=[];
  if(S.lv<4)L.push('Every fight nets us scrap cash, win or lose. Spend it next door at Rustbucket Parts.','Skills are free but need a few turns to cool down. Techniques cost energy. Defending refills a little energy.');
  if(!S.f.halo)L.push(`The signal's coming from Spire Tower, south-east. I'd want us around Lv 9 before we knock.`,'When something starts charging up, Defend. Trust me on this one.');
@@ -331,7 +338,6 @@ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.d
  else if(a=='rename')nameScreen(0)
  else if(a=='name'){const v=(document.getElementById('nm').value||'').replace(/\s+/g,' ').trim().slice(0,12)||'Pilot';if(nameCtx.fresh){S=NEW();S.g=nameCtx.g;S.name=v;save();start(true)}else{S.name=v;save();home()}}
  else if(a=='look'){S.g=S.g=='girl'?'boy':'girl';save();home()}else if(a=='cont'){start(false)}
- else if(a=='dice'){S.dice=S.dice?0:1;save();status()}
  else if(a=='help'){closePanel();notes.hidden=false;notes.scrollIntoView({behavior:'smooth'})}
  else if(a=='tower'){closePanel();startBattle('c','halo')}
  hud()});
@@ -367,13 +373,13 @@ function drawMap(){
  const cx=Math.round(Math.max(0,Math.min(MW*T-256,px+8-128))),cy=Math.round(Math.max(0,Math.min(MH*T-224,py+8-112)));
  X.drawImage(MC,cx,cy,256,224,0,0,256,224);
  const bob=P.mv>0?Math.round(Math.sin(P.mv*Math.PI)):0;
- const kip=()=>spr(SPR.kip,KPAL,Math.round(kx-cx+2),Math.round(ky-cy+6-bob),1,K.x<K.fx||(K.x==K.fx&&P.flip)),hero=()=>spr(heroSpr()[0],heroSpr()[1],Math.round(px-cx+2),Math.round(py-cy+1-bob),1,P.flip);
+ const kip=()=>spr(petSpr()[0],petSpr()[1],Math.round(kx-cx+2),Math.round(ky-cy+6-bob),1,K.x<K.fx||(K.x==K.fx&&P.flip)),hero=()=>spr(heroSpr()[0],heroSpr()[1],Math.round(px-cx+2),Math.round(py-cy+1-bob),1,P.flip);
  if(ky<py){kip();hero()}else{hero();kip()}
 }
 
 /* ---------- battle ---------- */
-function mkE(k,L){const d=EN[k];if(d.fixed)return{k,d,n:d.n,hp:d.hp,max:d.hp,atk:d.atk,def:d.def,spd:d.spd,g:0,acts:0,ch:0,fl:0,xp:d.xp,cash:d.cash};
- const m=1+.3*(L-1),hp=Math.round(d.hp*m*.85);return{k,d,n:d.n+' L'+L,hp,max:hp,atk:(d.atk+1.6*(L-1))*.8,def:d.def+1*(L-1),spd:d.spd+.4*L,g:Math.random()*40,acts:0,ch:0,fl:0,xp:Math.max(2,Math.round(d.xp*L*.6)),cash:d.cash*L+ri(0,10)}}
+function mkE(k,L){const d=EN[k];if(d.fixed)return{k,d,L:d.L,n:d.n,hp:d.hp,max:d.hp,atk:d.atk,def:d.def,spd:d.spd,g:0,acts:0,ch:0,fl:0,xp:d.xp,cash:d.cash};
+ const m=1+.3*(L-1),hp=Math.round(d.hp*m*.85);return{k,d,L,n:d.n+' L'+L,hp,max:hp,atk:(d.atk+1.6*(L-1))*.8,def:d.def+1*(L-1),spd:d.spd+.4*L,g:Math.random()*40,acts:0,ch:0,fl:0,xp:Math.max(2,Math.round(d.xp*L*.6)),cash:d.cash*L+ri(0,10)}}
 function startBattle(z,boss){const s=stats(),es=[];
  if(boss)es.push(mkE(boss));else{const n=S.lv<3?1:z=='n'?1+(Math.random()<.15):1+(Math.random()<.25)+(Math.random()<.06);for(let i=0;i<n;i++)es.push(mkE(pick(ZN[z].e),ri(...ZN[z].lv)))}
  const pos=boss?[[190,150]]:es.length==1?[[190,150]]:es.length==2?[[175,130],[215,165]]:[[170,120],[215,140],[180,172]];
@@ -382,36 +388,34 @@ function startBattle(z,boss){const s=stats(),es=[];
  mode='battle';ctl(1);cmdState(0);msg(boss?EN[boss].n+' blocks your path!':es.length>1?'Glitched bots ambush you!':'A '+es[0].d.n+' attacks!')}
 const alive=()=>B.es.filter(e=>e.hp>0);
 function fl(x,y,s,c){B.fl.push({x,y,s,c,t:1})}
-const d=n=>1+Math.floor(Math.random()*n),hitMod=atk=>Math.floor(atk/5),AC=def=>10+Math.floor(def/4);
-function hitE(e,m,o={}){const p=B.p;if(e.hp<=0)return'';let note='',crit=false;
- if(S.dice){const r=d(20),tot=r+hitMod(p.atk),ac=AC(e.def);note=`d20 ${r}+${hitMod(p.atk)}=${tot} vs AC ${ac}`;
-  if(!o.pierce&&(r==1||(r<20&&tot<ac))){fl(e.x,e.y-30,'MISS','#aab');return note+' miss'}crit=r==20}
- else crit=Math.random()<.08;
- let dm=S.dice?(p.atk*.8+d(6))*m-e.def*.25:(p.atk*m-(o.pierce?0:e.def*.5))*rnd(.9,1.1);if(crit)dm*=S.dice?2:1.5;dm=Math.max(1,Math.round(dm));
+const pdmg=(L,pow,A,D)=>Math.max(1,Math.floor(((2*L/5+2)*pow*A/Math.max(1,D)/50+2)*rnd(.85,1)));
+const accOf=m=>m>=2.4?85:m>=1.8?90:100;
+function hitE(e,m,o={}){const p=B.p;if(e.hp<=0)return'';
+ if(!o.pierce&&Math.random()*100>=accOf(m)){fl(e.x,e.y-30,'MISS','#aab');return'missed'}
+ const crit=Math.random()<1/16;let dm=Math.max(1,Math.round(pdmg(S.lv,50*m,p.atk,e.def)*1.3));if(crit)dm=Math.round(dm*1.5);
  e.hp=Math.max(0,e.hp-dm);e.fl=.3;fl(e.x,e.y-30,(crit?'CRIT ':'')+dm,crit?'#ffe066':'#fff');
  if(o.stun&&e.hp>0){e.g=0;e.stun=e.d.boss?1.2:3}
- return (note?note+' → ':'')+(crit?'CRIT ':'')+dm+(o.stun&&e.hp>0?' (stunned)':'')}
-function hurtP(e,mult,big){const p=B.p;let note='';
- if(S.dice&&!big){let r=d(20);if(p.df){const r2=d(20);note=`(disadv. ${r}/${r2}) `;r=Math.min(r,r2)}const tot=r+hitMod(e.atk),ac=AC(p.def);note+=`d20 ${r}+${hitMod(e.atk)}=${tot} vs AC ${ac}`;
-  if(r==1||(r<20&&tot<ac)){fl(60,100,'MISS','#aab');return{d:0,note:note+' miss'}}}
+ return (crit?'Critical hit! ':'')+dm+(o.stun&&e.hp>0?' (stunned)':'')}
+function hurtP(e,mult,big){const p=B.p;
+ if(!big&&Math.random()<.05){fl(60,100,'MISS','#aab');return{d:0,note:'missed'}}
  if(Math.random()<shrug()){fl(60,100,'MEH','#9be070');return{d:0,note:"Kip couldn't care less. No damage."}}
- let dm=S.dice?(e.atk*.8+d(4))*mult-p.def*.25:(e.atk*mult-p.def*.5)*rnd(.9,1.1);dm=Math.max(1,dm);if(p.df)dm*=big?.25:(S.dice?1:.5);dm=Math.round(dm);
- p.hp=Math.max(0,p.hp-dm);B.shake=.35;fl(60,100,dm,'#ff6b6b');return{d:dm,note:note?note+' → '+dm:''}}
+ const crit=!big&&Math.random()<1/16;let dm=pdmg(e.L||1,50*mult,e.atk,p.def);if(crit)dm=Math.round(dm*1.5);if(p.df)dm=Math.max(1,Math.round(dm*(big?.25:.5)));
+ p.hp=Math.max(0,p.hp-dm);B.shake=.35;fl(60,100,dm,'#ff6b6b');return{d:dm,note:crit?'Critical hit!':''}}
 function act(type,tg,extra){const p=B.p,es=alive();let m='',r=[];
  if(type=='atk'){r.push(hitE(tg,1));m='Kip strikes!'}
- else if(type=='def'){p.df=1;p.en=Math.min(p.emax,p.en+4);m=S.dice?'Kip braces! Enemies roll with disadvantage. (+4 EN)':'Kip braces for impact. (+4 EN)'}
+ else if(type=='def'){p.df=1;p.en=Math.min(p.emax,p.en+4);m='Kip braces for impact. (+4 EN)'}
  else if(type=='skl'){const k=PARTS.arms[S.eq.arms].k;p.cd=k.cd;let mm=k.m;if(k.wild){mm=pick([.5,1,3]);m=mm==3?'Casual Swat... suddenly cares a LOT! ':mm==.5?'Casual Swat... half-hearted. ':'Casual Swat! '}else m=k.n+'! ';
   for(const e of (k.all?es:[tg]))for(let i=0;i<(k.hits||1);i++)r.push(hitE(e,mm,{stun:k.stun}))}
  else if(type=='tech'){if(extra=='patch'){p.en-=6;const h=Math.round(p.max*.3);p.hp=Math.min(p.max,p.hp+h);fl(60,100,'+'+h,'#7be08a');m='KIP: Patching you up!'}
   else{const t=PARTS.head[S.eq.head].t;p.en-=t.e;m=t.n+'! ';
    if(t.heal){const h=Math.round(p.max*t.heal);p.hp=Math.min(p.max,p.hp+h);fl(60,100,'+'+h,'#7be08a');m='Kip curls up for a Power Nap. Purr.'}
    else for(const e of (t.all?es:[tg]))for(let i=0;i<(t.hits||1);i++)r.push(hitE(e,t.m,{pierce:t.pierce,stun:t.stun}))}}
- r=r.filter(Boolean);msg(m+(r.length?' '+r.slice(0,3).join(' | '):''));p.g=0;B.lunge=type=='def'||extra=='patch'?0:1;B.ph='anim';B.t=S.dice?1.3:.8;cmdState(0)}
+ r=r.filter(Boolean);msg(m+(r.length?' '+r.slice(0,3).join(' | '):''));p.g=0;B.lunge=type=='def'||extra=='patch'?0:1;B.ph='anim';B.t=1;cmdState(0)}
 function enemyAct(e){const d=e.d;e.acts++;let m;
- if(e.ch){e.ch=0;const h=hurtP(e,d.bm||2.5,1);m=h.note&&!h.d?`${e.n} unleashes ${d.bn||'OVERDRIVE'}! ${h.note}`:`${e.n} unleashes ${d.bn||'OVERDRIVE'}! ${h.d} damage${B.p.df?' (blocked most of it)':''}`}
+ if(e.ch){e.ch=0;const h=hurtP(e,d.bm||2.5,1);m=`${e.n} unleashes ${d.bn||'OVERDRIVE'}! ${h.d} damage${B.p.df?' (blocked most of it)':''}`}
  else if(d.big&&e.acts%3==0){e.ch=1;m=`${e.n} is charging up... Defend!`}
- else{const h=hurtP(e,1,0);m=h.note?`${e.n} attacks: ${h.note}`:`${e.n} attacks for ${h.d}.`}
- e.fl=.15;msg(m);B.ph='anim';B.t=S.dice?1.2:.9;
+ else{const h=hurtP(e,1,0);m=h.d?`${e.n} attacks for ${h.d}.${h.note?' '+h.note:''}`:`${e.n} attacks... ${h.note}`}
+ e.fl=.15;msg(m);B.ph='anim';B.t=1;
  if(!B.warned&&B.p.hp>0&&B.p.hp<B.p.max*.3){B.warned=1;setTimeout(()=>B&&msg('KIP: Hang in there! Try Patch Up!'),900)}}
 function turnStart(){const p=B.p;p.g=100;if(p.cd>0)p.cd--;p.df=0;p.en=Math.min(p.emax,p.en+3);B.ph='menu';cmdState(1)}
 function updBattle(dt){if(!B)return;const p=B.p;B.shake=Math.max(0,B.shake-dt);B.lunge=Math.max(0,B.lunge-dt*2.5);
@@ -422,7 +426,7 @@ function updBattle(dt){if(!B)return;const p=B.p;B.shake=Math.max(0,B.shake-dt);B
   if(p.g>=100)return turnStart();const e=alive().find(e=>e.g>=100);if(e){e.g=0;enemyAct(e)}}
  bars()}
 function bars(){const p=B.p;$('#hp i').style.width=p.hp/p.max*100+'%';$('#hpt').textContent=p.hp+'/'+p.max;$('#en i').style.width=p.en/p.emax*100+'%';$('#ent').textContent=p.en+'/'+p.emax;$('#atb i').style.width=Math.min(100,p.g)+'%';$('#atb').classList.toggle('full',p.g>=100)}
-function cmdState(on){const p=B.p,k=PARTS.arms[S.eq.arms].k;document.querySelector('[data-c=def] small').textContent=S.dice?'foes roll twice, take low · +4 EN':'halve damage, +4 EN';$('#sub').style.display='none';$('#cg').style.display='grid';
+function cmdState(on){const p=B.p,k=PARTS.arms[S.eq.arms].k;document.querySelector('[data-c=def] small').textContent='halve damage, +4 EN';$('#sub').style.display='none';$('#cg').style.display='grid';
  document.querySelectorAll('.cb').forEach(b=>b.disabled=!on);const sb=$('#sklb');sb.innerHTML=`${k.n}<small>${p.cd>0?'ready in '+p.cd:'skill · ready'}</small>`;if(p.cd>0)sb.disabled=true}
 function sub(h){$('#cg').style.display='none';const s=$('#sub');s.innerHTML=h+'<button class="pb alt" data-x="back">Back</button>';s.style.display='grid'}
 let pend=null;

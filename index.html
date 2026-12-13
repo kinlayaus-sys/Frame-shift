@@ -67,7 +67,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 .notes kbd{font:13px ui-monospace,monospace;background:light-dark(#fff,#2a2e2c);padding:1px 5px;border-radius:4px}
 </style>
 <main>
-<header><h1>Frame Shift</h1><span>prototype v1.1</span></header>
+<header><h1>Frame Shift</h1><span>prototype v1.3</span></header>
 <div class="dev">
  <div class="bez"><div class="scr">
   <canvas id="scr" width="256" height="224"></canvas>
@@ -98,6 +98,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
  <p>Walk with the D-pad (or arrow keys / WASD). Bump into doors to enter. Tap the text box or press <kbd>A</kbd> / <kbd>Enter</kbd> to continue. START (or <kbd>M</kbd>) shows your stats and gear.</p>
  <p>Battles use an active time bar: when yours fills, pick Attack, Defend, Skill (free, but has a cooldown) or Technique (costs energy). You're fully repaired after every fight, and you keep some cash even when you lose.</p>
  <p>Damage works like the Pokémon games: power × your ATK against their DEF, a bit of random spread, and a 1-in-16 chance of a critical hit. Heavy skills hit harder but can miss (85-90% accuracy). Level matters too, so higher-level bots hit harder.</p>
+ <p>Look for people with a yellow ! on the streets. They're duelists: chat to one and you can fight for bonus XP and cash, or politely say no. Stronger parts at the shop unlock as you level up. The shop also has a Training Bay: pay $50 to play a silly mini-game and earn permanent pilot skills that work with any frame (more unlock as you level).</p>
  <p>Your apartment door is the orange one: equip parts and talk to your robot pet there. The teal awning next door is the parts shop. The game autosaves as you play, in this browser. Tap Continue on the title screen to pick up where you left off.</p>
  <button class="pb" id="gotit">Got it</button>
 </section>
@@ -121,6 +122,7 @@ const PARTS={
 Object.defineProperty(ANI.dog,'n',{get(){return S.g=='girl'?'Cat':'Dog'}});
 Object.defineProperty(PARTS.head.dog.t,'n',{get(){return S.g=='girl'?'Hiss Beam':'Howl Beam'}});
 Object.defineProperty(PARTS.arms.dog.k,'n',{get(){return S.g=='girl'?'Claw':'Bite'}});
+const reqLv=p=>p<=0?1:Math.min(10,1+Math.floor(p/130));
 const SLOTS=['head','core','arms','legs'],SN={head:'Head',core:'Core',arms:'Arms',legs:'Legs'};
 const EN={
  vac:{n:'Vac-Bot',spr:'vac',c:'#d04a4a',hp:22,atk:7,def:2,spd:8,xp:6,cash:15},
@@ -161,13 +163,13 @@ const KPAL={k:KC,g:'#c9d1d9',t:TE,e:'#7ff7e6'},CPAL={k:KC,g:'#e8a24a',t:'#fff0d6
 const petSpr=()=>S.g=='girl'?[SPR.cat,CPAL]:[SPR.kip,KPAL];
 
 /* ---------- save ---------- */
-const NEW=()=>({lv:1,xp:0,cash:0,own:{head:['dog'],core:['dog'],arms:['dog'],legs:['dog']},eq:{head:'dog',core:'dog',arms:'dog',legs:'dog'},x:6,y:6,f:{},kicks:0,dice:1,g:'boy',name:''});
+const NEW=()=>({lv:1,xp:0,cash:0,own:{head:['dog'],core:['dog'],arms:['dog'],legs:['dog']},eq:{head:'dog',core:'dog',arms:'dog',legs:'dog'},x:6,y:6,f:{},kicks:0,dice:1,g:'boy',name:'',tr:{str:0,agi:0,tgh:0,foc:0}});
 const nm=()=>(S.name||'Pilot');
 let S=NEW();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.lv)return v}catch(e){}return null};
-const need=l=>Math.round(15*l**1.6);
-function stats(){const L=S.lv-1,s={hp:60+12*L,atk:8+2*L,def:4+1.5*L,spd:10+.5*L,en:20+2*L};for(const k of SLOTS){const p=PARTS[k][S.eq[k]].s;for(const q in p)s[q]+=p[q]}for(const q in s)s[q]=Math.round(s[q]);return s}
+const need=l=>Math.round(12*l**1.55);
+function stats(){const L=S.lv-1,s={hp:60+14*L,atk:8+2.5*L,def:4+2*L,spd:10+.7*L,en:20+2.5*L};for(const k of SLOTS){const p=PARTS[k][S.eq[k]].s;for(const q in p)s[q]+=p[q]}const t=S.tr||{};s.atk+=.5*(t.str||0);s.spd+=.5*(t.agi||0);s.hp+=4*(t.tgh||0);s.en+=1.5*(t.foc||0);for(const q in s)s[q]=Math.round(s[q]);return s}
 
 const shrug=()=>SLOTS.reduce((a,k)=>a+((PARTS[k][S.eq[k]].pas||{}).shrug||0),0);
 /* ---------- map ---------- */
@@ -183,6 +185,26 @@ const M=[...Array(MH)].map(()=>Array(MW).fill('#'));
  R(2,31,21,33,'w');R(5,23,7,24,'X');R(11,26,14,27,'X');R(16,22,18,23,'X');R(4,28,6,28,'X');
  R(35,20,45,25,'T');M[25][40]='B';R(29,24,29,25,'#');R(31,29,32,30,'#');R(41,29,42,30,'#');
 }
+const SK=[
+ {k:'str',n:'Strength',g:'Barbell Boogie',lv:2,fx:'+0.5 ATK per point',tip:'Mash A to heave the barbell overhead! 3 lifts to win.'},
+ {k:'agi',n:'Agility',g:'Hurdle Hustle',lv:4,fx:'+0.5 SPD per point',tip:'Press A to jump each hurdle as it reaches you.'},
+ {k:'tgh',n:'Toughness',g:'Brace Yourself',lv:6,fx:'+4 HP per point',tip:'Press A when the marker is in the green. 3 rounds.'},
+ {k:'foc',n:'Focus',g:'Zen Blink',lv:8,fx:'+1.5 EN per point',tip:'Wait for GO, then press A fast. Not early! 3 rounds.'}];
+const trP=k=>(S.tr&&S.tr[k])||0,trCap=sk=>Math.max(0,(S.lv-sk.lv+1)*2),trCost=sk=>50+5*trP(sk.k);
+const NPCS=[
+ {id:'nia',name:'Newbie Nia',x:10,y:9,g:'girl',pal:{j:'#e0409a',p:'#2a2a3a',h:'#2a1a40'},z:'n',L:2,es:['vac'],xpx:3,
+  lines:["Hi! I'm Nia, and I'm a real bolt of lightning!","Get it? Bolt? Because we're robots? ...Fight me!"],win:"You nailed it! And bolted it! I'll stop now.",lose:"Looks like I'm the one who got screwed! Mechanic joke!",no:"Aw, nuts! ...Also a mechanic joke. I'm on a roll.",done:"Next time I'll bring my A-game. And my B-game. Alphabet jokes next!"},
+ {id:'dash',name:'Courier Dash',x:17,y:8,g:'boy',pal:{j:'#f2c94c',p:'#34406b',h:'#5a3a1a'},z:'n',L:3,es:['parcel','drone'],xpx:2.5,
+  lines:["Yo! Courier Dash! I deliver. Pain. Express shipping!","No returns, no refunds, no mercy! Let's duel!"],win:"Delivery failed. Please try again later.",lose:"Special delivery: a big fat L for you!",no:"No worries. I'll just stamp this one RETURN TO SENDER.",done:"I'm on my break. Lunch break. It's always lunch break."},
+ {id:'gus',name:'Gardener Gus',x:38,y:8,g:'boy',pal:{j:'#3aa04a',p:'#6a4a2a',h:'#d0d0d0'},z:'g',L:5,es:['mower','sprink'],xpx:2.5,
+  lines:["Howdy! I'm Gus. I'm here to turf you out!","Don't worry, I won't give you any grass about it. Lawn story short: fight me!"],win:"Wow. You really know how to mow 'em down.",lose:"You just got ROOT-ed out! I'm sorry. I'm not sorry.",no:"That's fine, I'll leaf you alone.",done:"I'm just going to stay here and photosynthesize."},
+ {id:'flo',name:'Foreman Flo',x:9,y:24,g:'girl',pal:{j:'#f08a2a',p:'#3a3a4a',h:'#3b2a20'},z:'r',L:8,es:['fork','crane'],xpx:2.5,
+  lines:["Foreman Flo, here! Welcome to the docks!","Let's get this show on the quay! Ha! ...Quay. Because docks. I'll see myself out. After I beat you."],win:"Well, that was a docking disaster. For me.",lose:"You've been shipped! Packed! Sealed! Delivered! ...To the floor!",no:"No fight? That's wharf it is, I guess!",done:"I'd say I'm tied up at the moment. Get it? Ropes? Docks? Anyone?"},
+ {id:'dex',name:'Guard Dex',x:33,y:27,g:'boy',pal:{j:'#5060a0',p:'#1d1b26',h:'#2a2a2a'},z:'c',L:10,es:['sec','riot'],xpx:2.5,
+  lines:["Halt! You have the right to remain... pun-ished!","Anything you say can and will be used against you. Especially puns. Let's duel!"],win:"I guess you're beyond my jurisdiction. Case closed!",lose:"You're under a-rest! ...Please. Lie down. Rest.",no:"Smart move. Discretion is the better part of valour. And dessert.",done:"I'm a cop-out. A cop who is out. Of ideas."}
+];
+const npcAt=(x,y)=>NPCS.find(n=>n.x==x&&n.y==y);
+const TAUNT={vac:'Prepare to get sucked in!',drone:'Smile! You\'re on candid camera!',parcel:'Special delivery: a knuckle sandwich!',mower:'Time to mow you down!',drone2:'Bee-ware! I\'m a real stinger!',sprink:'You\'re all wet! And about to be wetter!',fork:'Let me lift your spirits! Then drop them!',crane:'I\'ll crane you into next week!',drone3:'You\'re about to get gulled!',sec:'You have the right to remain defeated!',riot:'This is a riot! A riot of FUN!',vac3:'I\'m here to clean up! You!'};
 const SOLID=new Set('#twTXVASB');
 const tile=(x,y)=>(M[y]&&M[y][x])||'#';
 const hash=(x,y)=>((x*73856093)^(y*19349663)^(x*y*83492791))>>>0;
@@ -307,14 +329,19 @@ function equip(){let h=`<h3>Equip parts</h3><p class="sub">${sline()}<br>Swap fr
  showPanel(h+`<button class="pb mb alt" data-a="${shopMode?'shop':'home'}" style="margin-top:10px">Back</button>`)}
 let shopMode=0;
 function shop(){shopMode=1;showPanel(`<h3>Rustbucket Parts</h3><p class="sub">"Animal frames, fair prices, no refunds, ${esc(nm())}." · You have $${S.cash}<br>${sline()}</p>
- <button class="pb mb" data-a="buyl">Buy parts</button><button class="pb mb" data-a="equip">Equip parts</button><button class="pb mb alt" data-a="close">Leave</button>`)}
+ <button class="pb mb" data-a="buyl">Buy parts</button><button class="pb mb" data-a="equip">Equip parts</button><button class="pb mb" data-a="trainm">Pilot training</button><button class="pb mb alt" data-a="close">Leave</button>`)}
+function trainMenu(){let h=`<h3>Training Bay</h3><p class="sub">Coach Rusty: "Pilot skills go with you into any frame!" · You have $${S.cash}</p>`;
+ for(const sk of SK){const p=trP(sk.k),cap=trCap(sk),lock=S.lv<sk.lv,max=!lock&&p>=cap,cost=trCost(sk);
+  h+=`<div class="row"><div><b>${sk.n}: ${p}${lock?'':'/'+cap} pts</b><small>${sk.g} · ${sk.fx} · $${cost}${lock?'<br>Unlocks at Lv '+sk.lv:max?'<br>Maxed for your level. Level up to train more.':''}</small></div><button class="pb" data-a="train" data-k="${sk.k}" ${lock||max||S.cash<cost?'disabled':''}>${lock?'Lv '+sk.lv:max?'Max':'Train'}</button></div>`}
+ showPanel(h+`<button class="pb mb alt" data-a="shop" style="margin-top:10px">Back</button>`)}
 function buyList(note){let h=`<h3>Buy parts</h3><p class="sub">${note?esc(note)+' · ':''}You have $${S.cash}</p>`;
  for(const sl of SLOTS){h+=`<p class="sub" style="margin:10px 0 2px;opacity:1"><b>${SN[sl]}</b></p>`;for(const k in PARTS[sl]){const p=PARTS[sl][k];if(p.p<=0)continue;const own=S.own[sl].includes(k);
-  h+=`<div class="row"><div><b>${ANI[k].n} ${SN[sl]} · $${p.p}</b><small>${pdesc(sl,k)}${own?'':'<br>'+sdiff(sl,k)}</small></div>${own?'<button class="pb alt" disabled>Owned</button>':`<button class="pb" data-a="buy" data-s="${sl}" data-k="${k}" ${S.cash<p.p?'disabled':''}>Buy</button>`}</div>`}}
+  h+=`<div class="row"><div><b>${ANI[k].n} ${SN[sl]} · $${p.p}${S.lv<reqLv(p.p)?' · needs Lv '+reqLv(p.p):''}</b><small>${pdesc(sl,k)}${own?'':'<br>'+sdiff(sl,k)}</small></div>${own?'<button class="pb alt" disabled>Owned</button>':`<button class="pb" data-a="buy" data-s="${sl}" data-k="${k}" ${S.cash<p.p||S.lv<reqLv(p.p)?'disabled':''}>${S.lv<reqLv(p.p)?'Lv '+reqLv(p.p):'Buy'}</button>`}</div>`}}
  showPanel(h+`<button class="pb mb" data-a="equip" style="margin-top:10px">Equip parts</button><button class="pb mb alt" data-a="shop">Back</button>`)}
 function status(){let h=`<h3>Status</h3><p class="sub">${esc(nm())} · Lv ${S.lv} · XP ${S.xp}/${need(S.lv)} · $${S.cash}</p>`;const s=stats();
  h+=`<div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px 16px">${['hp','atk','def','spd','en'].map(k=>`<span><b>${k.toUpperCase()}</b> ${s[k]}</span>`).join('')}${S.f.oc?'<span><b>OVERCLOCKED</b> +25% ATB</span>':''}</div>`;
  for(const sl of SLOTS){const k=S.eq[sl];h+=`<div class="row"><div><b>${SN[sl]}: ${ANI[k].n}</b><small>${pdesc(sl,k)}</small></div></div>`}
+ if(SK.some(q=>trP(q.k)))h+=`<div class="row"><div><b>Pilot skills</b><small>${SK.filter(q=>trP(q.k)).map(q=>q.n+' '+trP(q.k)).join(' · ')} (work with any frame)</small></div></div>`;
  h+=`<div class="row"><div><b>Techniques</b><small>Patch Up (6 EN, heal 30%) · ${PARTS.head[S.eq.head].t.n}</small></div></div>`;
  if(shrug())h+=`<div class="row"><div><b>Unbothered</b><small>${Math.round(shrug()*100)}% chance to shrug off any hit</small></div></div>`;
  showPanel(h+`<p class="sub" style="margin-top:8px">Change parts at home or Rustbucket Parts. Game autosaves.</p>`+'<button class="pb mb" data-a="help">How to play</button><button class="pb mb alt" data-a="close">Close</button>')}
@@ -332,7 +359,7 @@ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.d
  else if(a=='save'){save();closePanel();dialog(['Game saved. Kip gives you a thumbs up. Well, a paw up.'],home)}
  else if(a=='eq'){S.eq[sl]=k;save();equip()}
  else if(a=='buyl')buyList();
- else if(a=='buy'){const p=PARTS[sl][k].p;if(S.cash>=p){S.cash-=p;S.own[sl].push(k);save();buyList(`Bought ${ANI[k].n} ${SN[sl]}! Equip it under Equip parts`)}}
+ else if(a=='buy'){const p=PARTS[sl][k].p;if(S.cash>=p&&S.lv>=reqLv(p)){S.cash-=p;S.own[sl].push(k);save();buyList(`Bought ${ANI[k].n} ${SN[sl]}! Equip it under Equip parts`)}}
  else if(a=='new')pickLook();
  else if(a=='pick')nameScreen(1,k)
  else if(a=='rename')nameScreen(0)
@@ -340,6 +367,10 @@ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.d
  else if(a=='look'){S.g=S.g=='girl'?'boy':'girl';save();home()}else if(a=='cont'){start(false)}
  else if(a=='help'){closePanel();notes.hidden=false;notes.scrollIntoView({behavior:'smooth'})}
  else if(a=='tower'){closePanel();startBattle('c','halo')}
+ else if(a=='trainm')trainMenu();
+ else if(a=='train'){startTrain(SK.find(q=>q.k==k))}
+ else if(a=='duel'){const n=NPCS.find(q=>q.id==k);closePanel();startBattle(n.z,null,n)}
+ else if(a=='nope'){const n=NPCS.find(q=>q.id==k);closePanel();dialog([n.name+': "'+n.no+'"'])}
  hud()});
 
 /* ---------- title / start ---------- */
@@ -359,6 +390,8 @@ function bump(t){
   S.kicks++;const L=['An old vending machine. A sign says OUT OF ORDER.','You give it a kick. Nothing happens.','KIP: Are we... picking a fight with a vending machine?','Kick. The little display flickers: N0T T0DAY.','Kick. Something deep inside starts whirring.','The machine\'s lights turn red. KIP: Oh no. Oh no no no.'];
   if(S.kicks<=L.length)dialog([L[S.kicks-1]]);else{S.kicks=L.length;dialog(['VEND-0 AWAKENS. "EXACT CHANGE ONLY."'],()=>startBattle('g','vend'))}}
 }
+function talkNpc(n){if(S.f['n_'+n.id]){dialog([n.name+': "'+n.done+'"']);return}
+ const bonus=Math.round(n.xpx*100)/100;dialog(n.lines.map(l=>n.name+': "'+l+'"'),()=>showPanel(`<h3>${esc(n.name)}</h3><p class="sub">Lv ${n.L} duelist · bonus XP and cash if you win. No pressure, you can say no!</p><button class="pb mb" data-a="duel" data-k="${n.id}">Fight!</button><button class="pb mb alt" data-a="nope" data-k="${n.id}">No thanks</button>`))}
 let lastZ='';
 function arrive(){S.x=P.x;S.y=P.y;hud();{const z=tile(P.x,P.y),Z=ZN[z];if(Z&&z!=lastZ){if(Z.lv[0]>S.lv)msg(`KIP: Careful! ${Z.n} bots are Lv ${Z.lv[0]}-${Z.lv[1]}. We're Lv ${S.lv}.`);else if(S.lv>Z.lv[1]+2)msg(`${Z.n}: easy pickings now.`)}if(Z||z=='.'||z=='=')lastZ=Z?z:''}if(!SOLID.has(tile(P.x,P.y)))save();const z=tile(P.x,P.y);
  if(ZN[z]){steps++;if(steps>5&&Math.random()<1/12){steps=0;startBattle(z)}}}
@@ -366,6 +399,7 @@ function updMap(dt){
  if(P.mv>0){P.mv-=dt*7;if(P.mv<=0){P.mv=0;arrive()}return}
  if(!held||dlgOpen()||panelOpen())return;
  const [dx,dy]=D[held],nx=P.x+dx,ny=P.y+dy,t=tile(nx,ny);if(dx)P.flip=dx<0;
+ const nn=npcAt(nx,ny);if(nn){held=null;document.querySelectorAll('.dp .on').forEach(b=>b.classList.remove('on'));talkNpc(nn);return}
  if(SOLID.has(t)){if('ASBV'.includes(t)){held=null;document.querySelectorAll('.dp .on').forEach(b=>b.classList.remove('on'));bump(t)}return}
  K.fx=K.x;K.fy=K.y;K.x=P.x;K.y=P.y;P.fx=P.x;P.fy=P.y;P.x=nx;P.y=ny;P.mv=1}
 function drawMap(){
@@ -374,18 +408,20 @@ function drawMap(){
  X.drawImage(MC,cx,cy,256,224,0,0,256,224);
  const bob=P.mv>0?Math.round(Math.sin(P.mv*Math.PI)):0;
  const kip=()=>spr(petSpr()[0],petSpr()[1],Math.round(kx-cx+2),Math.round(ky-cy+6-bob),1,K.x<K.fx||(K.x==K.fx&&P.flip)),hero=()=>spr(heroSpr()[0],heroSpr()[1],Math.round(px-cx+2),Math.round(py-cy+1-bob),1,P.flip);
+ for(const n of NPCS){const nx=n.x*T-cx,ny=n.y*T-cy;if(nx<-16||nx>256||ny<-16||ny>224)continue;const pal=Object.assign({},n.g=='girl'?HPALG:HPAL,n.pal);spr(n.g=='girl'?SPR.heroG:SPR.hero,pal,nx+2,ny+1,1,0);if(!S.f['n_'+n.id])txt('!',nx+8,ny-1,'#ffe066','center',9)}
  if(ky<py){kip();hero()}else{hero();kip()}
 }
 
 /* ---------- battle ---------- */
 function mkE(k,L){const d=EN[k];if(d.fixed)return{k,d,L:d.L,n:d.n,hp:d.hp,max:d.hp,atk:d.atk,def:d.def,spd:d.spd,g:0,acts:0,ch:0,fl:0,xp:d.xp,cash:d.cash};
  const m=1+.3*(L-1),hp=Math.round(d.hp*m*.85);return{k,d,L,n:d.n+' L'+L,hp,max:hp,atk:(d.atk+1.6*(L-1))*.8,def:d.def+1*(L-1),spd:d.spd+.4*L,g:Math.random()*40,acts:0,ch:0,fl:0,xp:Math.max(2,Math.round(d.xp*L*.6)),cash:d.cash*L+ri(0,10)}}
-function startBattle(z,boss){const s=stats(),es=[];
- if(boss)es.push(mkE(boss));else{const n=S.lv<3?1:z=='n'?1+(Math.random()<.15):1+(Math.random()<.25)+(Math.random()<.06);for(let i=0;i<n;i++)es.push(mkE(pick(ZN[z].e),ri(...ZN[z].lv)))}
+function startBattle(z,boss,npc){const s=stats(),es=[];
+ if(npc){for(const k of npc.es){const e=mkE(k,npc.L);e.xp=Math.round(e.xp*npc.xpx);e.cash=Math.round(e.cash*1.5);es.push(e)}}
+ else if(boss)es.push(mkE(boss));else{const n=S.lv<3?1:z=='n'?1+(Math.random()<.15):1+(Math.random()<.25)+(Math.random()<.06);for(let i=0;i<n;i++)es.push(mkE(pick(ZN[z].e),ri(...ZN[z].lv)))}
  const pos=boss?[[190,150]]:es.length==1?[[190,150]]:es.length==2?[[175,130],[215,165]]:[[170,120],[215,140],[180,172]];
  es.forEach((e,i)=>{e.x=pos[i][0];e.y=pos[i][1]});
- B={z,es,boss,ph:'intro',t:1.1,fl:[],shake:0,lunge:0,warned:0,p:{hp:s.hp,max:s.hp,en:s.en,emax:s.en,atk:s.atk,def:s.def,spd:s.spd,g:Math.random()*40,cd:0,df:0}};
- mode='battle';ctl(1);cmdState(0);msg(boss?EN[boss].n+' blocks your path!':es.length>1?'Glitched bots ambush you!':'A '+es[0].d.n+' attacks!')}
+ B={z,es,boss,npc,ph:'intro',t:1.1,fl:[],shake:0,lunge:0,warned:0,p:{hp:s.hp,max:s.hp,en:s.en,emax:s.en,atk:s.atk,def:s.def,spd:s.spd,g:Math.random()*40,cd:0,df:0}};
+ mode='battle';ctl(1);cmdState(0);msg(npc?npc.name+' challenges you to a duel!':boss?EN[boss].n+' blocks your path!':es.length>1?'Glitched bots ambush you!':es[0].d.n+': "'+(TAUNT[es[0].k]||'Bzzt!')+'"')}
 const alive=()=>B.es.filter(e=>e.hp>0);
 function fl(x,y,s,c){B.fl.push({x,y,s,c,t:1})}
 const pdmg=(L,pow,A,D)=>Math.max(1,Math.floor(((2*L/5+2)*pow*A/Math.max(1,D)/50+2)*rnd(.85,1)));
@@ -439,16 +475,17 @@ $('#cg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else choose(c)});
 $('#sub').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!B||B.ph!='menu')return;const x=b.dataset.x;
  if(x=='back'){pend=null;cmdState(1)}else if(x=='tech')choose('tech',b.dataset.t);else if(x=='tg'&&pend){const t=B.es[+b.dataset.i];const q=pend;pend=null;act(q.type,t,q.extra)}});
-function run(){const p=B.p;if(B.boss){msg("KIP: Can't run from this one!");p.g=0;B.ph='anim';B.t=.8;cmdState(0);return}
+function run(){const p=B.p;if(B.boss||B.npc){msg(B.npc?"KIP: No running from a duel!":"KIP: Can't run from this one!");p.g=0;B.ph='anim';B.t=.8;cmdState(0);return}
  if(Math.random()<.75){B.ph='end';cmdState(0);dialog(['You got away safely.'],toMap)}else{msg("Couldn't get away!");p.g=0;B.ph='anim';B.t=.8;cmdState(0)}}
 function win(){const xp=B.es.reduce((a,e)=>a+e.xp,0),cash=B.es.reduce((a,e)=>a+e.cash,0),boss=B.boss;B.ph='end';
- S.xp+=xp;S.cash+=cash;const L=[`Victory! +${xp} XP, +$${cash}.`];
- while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;L.push(`Level up! Kip's frame is now Lv ${S.lv}.`)}
+ S.xp+=xp;S.cash+=cash;const L=[`Victory! +${xp} XP, +$${cash}.`];if(B.npc){S.f['n_'+B.npc.id]=1;L.push(B.npc.win,`Bonus for beating ${B.npc.name}!`)}
+ const s0=stats();let up=0;while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;up++}
+ if(up){const s1=stats();L.push(`Level up! Kip's frame is now Lv ${S.lv}.`,['hp','atk','def','spd','en'].map(q=>q.toUpperCase()+' +'+(s1[q]-s0[q])).join('  '));const nw=[];for(const sl of SLOTS)for(const k in PARTS[sl]){const p=PARTS[sl][k].p;if(p>0&&reqLv(p)>S.lv-up&&reqLv(p)<=S.lv)nw.push(ANI[k].n+' '+SN[sl])}if(nw.length)L.push('New parts unlocked at the shop: '+nw.join(', ')+'.')}
  if(boss=='vend'){S.f.vend=1;S.f.oc=1;if(!S.own.core.includes('over'))S.own.core.push('over');L.push('VEND-0 sputters and drops something heavy: the OVERCLOCK CORE.','KIP: Whoa. I feel... fast. Like, permanently fast. (+25% ATB speed, forever)','Equip the Overclock Core at home. It is not sold anywhere.')}
  if(boss=='halo'){S.f.halo=1;L.push('HALO-9 powers down. Across Harbour City, the glitched machines go quiet.','KIP: We did it, '+nm()+'. You and me. No party, no sidekicks.','THE END... of the prototype. Keep exploring, there may be more out there.')}
  save();dialog(L,toMap)}
-function lose(){const boss=B.boss,cash=boss?50:Math.round(B.es.reduce((a,e)=>a+e.cash,0)*.25)+5;B.ph='end';S.cash+=cash;S.x=6;S.y=6;save();
- dialog(['Kip\'s frame shuts down...',`You wake up at home. Kip dragged you back and salvaged $${cash} on the way.`,'KIP: Losing still pays. A bit. Let\'s gear up and try again, '+nm()+'.'],()=>{P.x=P.fx=K.x=K.fx=6;P.y=P.fy=6;K.y=K.fy=5;toMap()})}
+function lose(){const boss=B.boss||B.npc,cash=boss?50:Math.round(B.es.reduce((a,e)=>a+e.cash,0)*.25)+5;B.ph='end';S.cash+=cash;S.x=6;S.y=6;save();
+ dialog([...(B.npc?[B.npc.name+': "'+B.npc.lose+'"']:[]),'Kip\'s frame shuts down...',`You wake up at home. Kip dragged you back and salvaged $${cash} on the way.`,'KIP: Losing still pays. A bit. Let\'s gear up and try again, '+nm()+'.'],()=>{P.x=P.fx=K.x=K.fx=6;P.y=P.fy=6;K.y=K.fy=5;toMap()})}
 function toMap(){B=null;mode='map';ctl(0);steps=0;hud()}
 function drawBattle(t){const z=ZN[B.z]||ZN.n,g=X.createLinearGradient(0,0,0,130);g.addColorStop(0,z.sky[0]);g.addColorStop(1,z.sky[1]);X.fillStyle=g;X.fillRect(0,0,256,130);
  X.fillStyle='#00000040';for(let i=0;i<14;i++){const h=20+(hash(i,B.z.charCodeAt(0))%40);X.fillRect(i*19,130-h,16,h)}
@@ -468,15 +505,55 @@ function drawTitle(t){const g=X.createLinearGradient(0,0,0,224);g.addColorStop(0
  for(let i=0;i<20;i++){const h=30+hash(i,7)%70;X.fillStyle='#1d1b26';X.fillRect(i*14-4,150-h,13,h+80);X.fillStyle='#f2d16b';if(hash(i,3)%2)X.fillRect(i*14,156-h,2,2)}
  X.fillStyle='#1d1b26';X.fillRect(0,150,256,80);drawMech(128,120,{head:'dog',core:'dog',arms:'dog',legs:'dog'},1.8,t)}
 
+/* ---------- pilot training ---------- */
+let TR=null;
+function startTrain(sk){const cost=trCost(sk);if(S.cash<cost||S.lv<sk.lv||trP(sk.k)>=trCap(sk))return;S.cash-=cost;save();closePanel();mode='train';hud();
+ const d={};if(sk.k=='str'){d.m=0;d.reps=0;d.t=0}
+ if(sk.k=='agi'){d.x=[300,430,550,690];d.done=[0,0,0,0];d.cleared=0;d.jump=0;d.stumble=0}
+ if(sk.k=='tgh'){d.pos=0;d.dir=1;d.round=0;d.hits=0;d.zc=rnd(.25,.75);d.fb=''}
+ if(sk.k=='foc'){d.round=0;d.st='wait';d.w=rnd(1,2.4);d.t=0;d.hits=0;d.fb=''}
+ TR={sk,ph:'ready',t:2.2,pts:0,d,s:0}}
+function trainA(){if(!TR)return;const d=TR.d,k=TR.sk.k;if(TR.ph=='ready'){TR.t=Math.min(TR.t,.15);return}if(TR.ph!='play')return;
+ if(k=='str')d.m+=.11;
+ else if(k=='agi'){if(d.jump<=0)d.jump=.6}
+ else if(k=='tgh'){const ok=Math.abs(d.pos-d.zc)<=.11;if(ok)d.hits++;d.fb=ok?'NICE!':'MISS';d.round++;d.zc=rnd(.2,.8);d.fl=.5;if(d.round>=3){TR.ph='wrap';TR.t=.9}}
+ else if(k=='foc'){if(d.st=='wait'){d.fb='TOO EARLY!';d.st='show';d.t=.9;d.round++}else if(d.st=='go'){const ok=d.t<.5;if(ok)d.hits++;d.fb=ok?Math.round(d.t*1000)+' ms!':'TOO SLOW';d.st='show';d.t=.9;d.round++}}}
+function trainEnd(){const k=TR.sk.k,sk=TR.sk;let pts=k=='str'?TR.d.reps:k=='agi'?Math.min(3,Math.max(0,TR.d.cleared-1)):TR.d.hits;pts=Math.min(3,pts);
+ const gain=Math.min(pts,trCap(sk)-trP(k));S.tr[k]=trP(k)+gain;save();TR.ph='done';
+ const C=['Coach Rusty: "That was... a warm-up? Sure. A warm-up."','Coach Rusty: "Not bad! Not good! But not bad!"','Coach Rusty: "Nice form! I\'d high-five you but I\'m a hologram."','Coach Rusty: "PERFECT! You really lifted my spirits! And a barbell!"'];
+ dialog([C[pts],gain?`${sk.n} +${gain} (now ${trP(k)} pts). ${sk.fx.replace('per point','each')}.`:'No points this time. Try again!'],()=>{TR=null;mode='map';shopMode=1;hud();trainMenu()})}
+function updTrain(dt){if(!TR)return;const d=TR.d,k=TR.sk.k;TR.s+=dt;if(TR.ph=='done')return;
+ if(TR.ph=='ready'){TR.t-=dt;if(TR.t<=0){TR.ph='play';TR.t=0}return}
+ if(TR.ph=='wrap'){TR.t-=dt;if(TR.t<=0)trainEnd();return}
+ if(d.fl>0)d.fl-=dt;
+ if(k=='str'){d.t+=dt;d.m=Math.max(0,d.m-.3*dt);if(d.m>=1){d.reps++;d.m=.2;d.up=.5}if(d.up>0)d.up-=dt;if(d.reps>=3||d.t>9){TR.ph='wrap';TR.t=.7}}
+ else if(k=='agi'){if(d.jump>0)d.jump-=dt;if(d.stumble>0)d.stumble-=dt;let alld=true;for(let i=0;i<4;i++){d.x[i]-=120*dt;if(!d.done[i]){alld=false;if(d.x[i]<=68){d.done[i]=1;if(d.jump>0)d.cleared++;else d.stumble=.5}}}if(alld&&TR.ph=='play'){TR.ph='wrap';TR.t=.8}}
+ else if(k=='tgh'){d.pos+=d.dir*(1.0+.3*d.round)*dt;if(d.pos>=1){d.pos=1;d.dir=-1}if(d.pos<=0){d.pos=0;d.dir=1}}
+ else if(k=='foc'){if(d.st!='show')d.t+=dt;if(d.st=='wait'&&d.t>=d.w){d.st='go';d.t=0}else if(d.st=='go'&&d.t>1.2){d.fb='TOO SLOW';d.st='show';d.t=.9;d.round++}else if(d.st=='show'&&d.t<=0){}
+  if(d.st=='show'){d.t-=dt;if(d.t<=0){if(d.round>=3){TR.ph='wrap';TR.t=.3}else{d.st='wait';d.w=rnd(1,2.6);d.t=0;d.fb=''}}}}}
+function drawTrain(t){if(!TR)return;const d=TR.d,k=TR.sk.k,R=(c,a,b,w,h)=>{X.fillStyle=c;X.fillRect(a,b,w,h)};
+ const g=X.createLinearGradient(0,0,0,224);g.addColorStop(0,'#2a1f4a');g.addColorStop(1,'#4a3a6a');X.fillStyle=g;X.fillRect(0,0,256,224);
+ for(let i=0;i<8;i++)R('#ffffff0d',i*34,0,12,150);R('#5a4a7a',0,150,256,74);R('#00000030',0,150,256,3);
+ let my=172,mx=62;if(k=='agi'&&d.jump>0)my-=Math.round(Math.sin(d.jump/.6*Math.PI)*30);if(k=='agi'&&d.stumble>0)mx+=Math.round(Math.sin(TR.s*60)*2);
+ X.fillStyle='#00000040';X.fillRect(36,171,50,4);drawMech(mx,my,S.eq,1.6,t);
+ txt(TR.sk.g,128,16,'#ffe066','center',12);
+ if(k=='str'){const by=108-Math.min(1,d.m)*34-(d.up>0?6:0);R('#9aa1aa',20,by,84,4);R('#e0409a',16,by-8,8,20);R('#e0409a',100,by-8,8,20);R('#00000055',34,200,188,8);R('#7be08a',34,200,188*Math.min(1,d.m),8);txt('Lifts '+d.reps+'/3',128,196,'#fff','center',10);txt('MASH A!',200,120,'#fff','center',12)}
+ if(k=='agi'){for(let i=0;i<4;i++){const x=d.x[i];if(x<-10||x>270)continue;R('#fff',x,152,3,20);R('#fff',x+14,152,3,20);R(d.done[i]&&d.stumble>0&&i==d.done.lastIndexOf(1)?'#ff6b6b':'#ffe066',x,152,17,3)}txt('Cleared '+d.cleared+'/4',128,196,'#fff','center',10)}
+ if(k=='tgh'){R('#00000066',28,60,200,16);R('#7be08a',28+d.zc*200-22,60,44,16);R('#fff',28+d.pos*200-2,54,4,28);txt('Round '+Math.min(3,d.round+1)+'/3  Hits '+d.hits,128,196,'#fff','center',10);if(d.fl>0)txt(d.fb,128,100,d.fb=='NICE!'?'#7be08a':'#ff6b6b','center',14)}
+ if(k=='foc'){const c=d.st=='go'?'#7be08a':d.st=='wait'?'#ff6b6b':'#ffe066';X.fillStyle=c;X.beginPath();X.arc(190,90,26,0,7);X.fill();txt(d.st=='go'?'GO!':d.st=='wait'?'wait...':d.fb,190,94,'#000','center',10);txt('Round '+Math.min(3,d.round+1)+'/3  Hits '+d.hits,128,196,'#fff','center',10)}
+ if(TR.ph=='ready'){X.fillStyle='#000a';X.fillRect(8,60,240,100);txt(TR.sk.n+' training',128,84,'#ffe066','center',13);const w=TR.sk.tip.match(/.{1,34}(\s|$)/g)||[TR.sk.tip];w.forEach((l,i)=>txt(l.trim(),128,106+i*14,'#fff','center',9));txt('Get ready...',128,150,'#9be070','center',10)}
+ if(TR.ph=='wrap'||TR.ph=='done')txt('TIME!',128,60,'#ffe066','center',16)}
+
 /* ---------- loop ---------- */
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;tm+=dt;
  if(msgT>0){msgT-=dt;if(msgT<=0)msgEl.style.display='none'}
- if(mode=='title')drawTitle(tm);else if(mode=='map'){updMap(dt);drawMap()}else if(mode=='battle'&&B){if(!dlgOpen())updBattle(dt);if(B)drawBattle(tm)}
+ if(mode=='title')drawTitle(tm);else if(mode=='train'){updTrain(dt);drawTrain(tm)}else if(mode=='map'){updMap(dt);drawMap()}else if(mode=='battle'&&B){if(!dlgOpen())updBattle(dt);if(B)drawBattle(tm)}
  requestAnimationFrame(loop)}
 
 /* ---------- input ---------- */
 dlgEl.addEventListener('click',nextDlg);
-const pressA=()=>{if(dlgOpen())nextDlg()};
+const pressA=()=>{if(dlgOpen())nextDlg();else if(mode=='train')trainA()};
+C.addEventListener('pointerdown',e=>{if(mode=='train'&&!dlgOpen()){e.preventDefault();trainA()}});
 const startBtn=()=>{if(mode!='map'||dlgOpen())return;if(panelOpen()){closePanel();shopMode=0}else status()};
 $('#stbtn').addEventListener('pointerdown',e=>{e.preventDefault();startBtn()});
 $('#abtn').addEventListener('pointerdown',e=>{e.preventDefault();pressA()});

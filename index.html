@@ -99,7 +99,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 .notes kbd{font:13px ui-monospace,monospace;background:light-dark(#fff,#2a2e2c);padding:1px 5px;border-radius:4px}
 </style>
 <main>
-<header><h1>Frame Shift</h1><span>prototype v1.7</span></header>
+<header><h1>Frame Shift</h1><span>prototype v1.8</span></header>
 <div class="dev">
  <div class="bez"><div class="scr">
   <canvas id="scr" width="256" height="224"></canvas>
@@ -131,7 +131,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
  <p>Walk with the D-pad (or arrow keys / WASD). Bump into doors to enter. Tap the text box or press <kbd>A</kbd> / <kbd>Enter</kbd> to continue. On a PC, every menu button shows a number you can press, and <kbd>Esc</kbd> / <kbd>Backspace</kbd> goes back. Long menus scroll with the arrow keys, PageUp/PageDown or the mouse wheel. START (or <kbd>M</kbd>) shows your stats and gear.</p>
  <p>Battles use an active time bar: when yours fills, pick Attack, Defend, Skill (free, but has a cooldown) or Technique (costs energy). You're fully repaired after every fight, and you keep some cash even when you lose.</p>
  <p>Damage works like the Pokémon games: power × your ATK against their DEF, a bit of random spread, and a 1-in-16 chance of a critical hit. Heavy skills hit harder but can miss (85-90% accuracy). Level matters too, so higher-level bots hit harder.</p>
- <p>Look for people with a yellow ! on the streets. They're duelists: chat to one and you can fight for bonus XP and cash, or politely say no. Stronger parts at the shop unlock as you level up. The shop also has a Training Bay: pay $50 to play a silly mini-game and earn permanent pilot skills that work with any frame (more unlock as you level).</p>
+ <p>Look for people with a yellow ! on the streets. They're duelists: chat to one and you can fight for bonus XP and cash, or politely say no. Beating foes far below your level gives much less XP, so move on to tougher areas. Every part in the shop is available to buy from the start. The shop also has a Training Bay: pay $50 to play a silly mini-game and earn permanent pilot skills that work with any frame (more unlock as you level).</p>
  <p>Your apartment door is the orange one: equip parts and talk to your robot pet there. The teal awning next door is the parts shop. The game autosaves as you play, in this browser. Tap Continue on the title screen to pick up where you left off.</p>
  <button class="pb" id="gotit">Got it</button>
 </section>
@@ -156,7 +156,7 @@ const PARTS={
 Object.defineProperty(ANI.dog,'n',{get(){return S.g=='girl'?'Cat':'Dog'}});
 Object.defineProperty(PARTS.head.dog.t,'n',{get(){return S.g=='girl'?'Hiss Beam':'Howl Beam'}});
 Object.defineProperty(PARTS.arms.dog.k,'n',{get(){return S.g=='girl'?'Claw':'Bite'}});
-const reqLv=p=>p<=0?1:Math.min(10,1+Math.floor(p/130));
+const reqLv=p=>1;
 const SLOTS=['head','core','arms','legs'],SN={head:'Head',core:'Core',arms:'Arms',legs:'Legs'};
 const EN={
  vac:{n:'Vac-Bot',spr:'vac',c:'#d04a4a',hp:22,atk:7,def:2,spd:8,xp:6,cash:15},
@@ -172,7 +172,7 @@ const EN={
  riot:{n:'Riot Drone',spr:'drone',c:'#a03050',hp:30,atk:13,def:6,spd:18,xp:9,cash:22},
  vac3:{n:'Janitor Unit',spr:'vac',c:'#7a40a0',hp:44,atk:12,def:8,spd:10,xp:9,cash:22},
  halo:{n:'HALO-9',boss:'halo',L:22,hp:560,atk:34,def:17,spd:15,xp:1500,cash:3000,big:1,fixed:1,bn:'NOVA BURST',bm:3},
- vend:{n:'VEND-0',boss:'vend',L:22,hp:760,atk:40,def:21,spd:14,xp:1200,cash:1500,big:1,fixed:1,bn:'CAN BARRAGE',bm:3.5}
+ vend:{n:'VEND-0',boss:'vend',L:22,hp:480,atk:40,def:21,spd:14,xp:1200,cash:1500,big:1,fixed:1,bn:'CAN BARRAGE',bm:3.5}
 };
 const ZN={
  n:{n:'Back Alleys',lv:[1,3],e:['vac','drone','parcel'],sky:['#3a2f5a','#d06a6a'],gr:'#4a4a58'},
@@ -520,8 +520,9 @@ $('#sub').addEventListener('click',e=>{const b=e.target.closest('button');if(!b|
  if(x=='back'){pend=null;cmdState(1)}else if(x=='tech')choose('tech',b.dataset.t);else if(x=='tg'&&pend){const t=B.es[+b.dataset.i];const q=pend;pend=null;act(q.type,t,q.extra)}});
 function run(){const p=B.p;if(B.boss||B.npc){msg(B.npc?"KIP: No running from a duel!":"KIP: Can't run from this one!");p.g=0;B.ph='anim';B.t=.8;cmdState(0);return}
  if(Math.random()<.75){B.ph='end';cmdState(0);dialog(['You got away safely.'],toMap)}else{msg("Couldn't get away!");p.g=0;B.ph='anim';B.t=.8;cmdState(0)}}
-function win(){const xp=B.es.reduce((a,e)=>a+e.xp,0),cash=B.es.reduce((a,e)=>a+e.cash,0),boss=B.boss;B.ph='end';
- S.xp+=xp;S.cash+=cash;const L=[`Victory! +${xp} XP, +$${cash}.`];if(B.npc){S.f['n_'+B.npc.id]=1;L.push(B.npc.win,`Bonus for beating ${B.npc.name}!`)}
+const xpf=e=>{const d=(e.L||1)-S.lv;return d>=0?Math.min(1.5,1+.1*d):Math.max(.1,1+.2*d)};
+function win(){const xp=B.es.reduce((a,e)=>a+Math.max(1,Math.round(e.xp*xpf(e))),0),cash=B.es.reduce((a,e)=>a+Math.round(e.cash*Math.max(.3,xpf(e))),0),boss=B.boss,weak=B.es.some(e=>xpf(e)<.7);B.ph='end';
+ S.xp+=xp;S.cash+=cash;const L=[`Victory! +${xp} XP, +$${cash}.`];if(weak)L.push('These foes were well below your level, so they gave less XP and cash. Seek tougher fights!');if(B.npc){S.f['n_'+B.npc.id]=1;L.push(B.npc.win,`Bonus for beating ${B.npc.name}!`)}
  const s0=stats();let up=0;while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;up++}
  if(up){const s1=stats();L.push(`Level up! Kip's frame is now Lv ${S.lv}.`,['hp','atk','def','spd','en'].map(q=>q.toUpperCase()+' +'+(s1[q]-s0[q])).join('  '));const nw=[];for(const sl of SLOTS)for(const k in PARTS[sl]){const p=PARTS[sl][k].p;if(p>0&&reqLv(p)>S.lv-up&&reqLv(p)<=S.lv)nw.push(ANI[k].n+' '+SN[sl])}if(nw.length)L.push('New parts unlocked at the shop: '+nw.join(', ')+'.')}
  if(boss=='vend'){S.f.vend=1;S.f.oc=1;if(!S.own.core.includes('over'))S.own.core.push('over');L.push('VEND-0 sputters and drops something heavy: the OVERCLOCK CORE.','KIP: Whoa. I feel... fast. Like, permanently fast. (+25% ATB speed, forever)','Equip the Overclock Core at home. It is not sold anywhere.')}

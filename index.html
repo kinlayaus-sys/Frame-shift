@@ -99,7 +99,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 .notes kbd{font:13px ui-monospace,monospace;background:light-dark(#fff,#2a2e2c);padding:1px 5px;border-radius:4px}
 </style>
 <main>
-<header><h1>Frame Shift</h1><span>prototype v1.8</span></header>
+<header><h1>Frame Shift</h1><span>prototype v2.1</span></header>
 <div class="dev">
  <div class="bez"><div class="scr">
   <canvas id="scr" width="256" height="224"></canvas>
@@ -131,7 +131,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
  <p>Walk with the D-pad (or arrow keys / WASD). Bump into doors to enter. Tap the text box or press <kbd>A</kbd> / <kbd>Enter</kbd> to continue. On a PC, every menu button shows a number you can press, and <kbd>Esc</kbd> / <kbd>Backspace</kbd> goes back. Long menus scroll with the arrow keys, PageUp/PageDown or the mouse wheel. START (or <kbd>M</kbd>) shows your stats and gear.</p>
  <p>Battles use an active time bar: when yours fills, pick Attack, Defend, Skill (free, but has a cooldown) or Technique (costs energy). You're fully repaired after every fight, and you keep some cash even when you lose.</p>
  <p>Damage works like the Pokémon games: power × your ATK against their DEF, a bit of random spread, and a 1-in-16 chance of a critical hit. Heavy skills hit harder but can miss (85-90% accuracy). Level matters too, so higher-level bots hit harder.</p>
- <p>Look for people with a yellow ! on the streets. They're duelists: chat to one and you can fight for bonus XP and cash, or politely say no. Beating foes far below your level gives much less XP, so move on to tougher areas. Every part in the shop is available to buy from the start. The shop also has a Training Bay: pay $50 to play a silly mini-game and earn permanent pilot skills that work with any frame (more unlock as you level).</p>
+ <p>Look for people with a yellow ! on the streets. They're duelists: chat to one and you can fight for bonus XP and cash, or politely say no. Beating foes far below your level gives much less XP, so move on to tougher areas. Every part in the shop is available to buy from the start. Wearing two or more parts of the same animal gives a set bonus; a full set is much stronger. The shop also has a Training Bay: pay to play a silly mini-game (it gets pricier with every point you earn) and earn permanent pilot skills that work with any frame (more unlock as you level).</p>
  <p>Your apartment door is the orange one: equip parts and talk to your robot pet there. The teal awning next door is the parts shop. The game autosaves as you play, in this browser. Tap Continue on the title screen to pick up where you left off.</p>
  <button class="pb" id="gotit">Got it</button>
 </section>
@@ -140,7 +140,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 {
 const $=s=>document.querySelector(s);
 const fitUI=()=>{const w=document.querySelector('.scr').clientWidth;document.documentElement.style.setProperty('--sw',w+'px')};addEventListener('resize',fitUI);fitUI();
-const C=$('#scr'),X=C.getContext('2d');X.imageSmoothingEnabled=false;
+const C=$('#scr');let X=C.getContext('2d');X.imageSmoothingEnabled=false;
 const T=16,MW=48,MH=36,KEY='frameshift-v1';
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 const KC='#1d1b26',TE='#2fb5a6';
@@ -148,15 +148,32 @@ const KC='#1d1b26',TE='#2fb5a6';
 /* ---------- data ---------- */
 const ANI={dog:{n:'Dog',c:'#c9a06b',d:'#7d5c36'},hawk:{n:'Hawk',c:'#9a6a43',d:'#5b3a22',x:'#f2c94c'},mantis:{n:'Mantis',c:'#7cc354',d:'#3f7a2a'},rhino:{n:'Rhino',c:'#9aa1aa',d:'#5d636b'},turtle:{n:'Turtle',c:'#4f9a6a',d:'#a8743a'},gorilla:{n:'Gorilla',c:'#6a6274',d:'#2f2a36'},scorpion:{n:'Scorpion',c:'#c4553a',d:'#7a2c1c'},cheetah:{n:'Cheetah',c:'#e9b24c',d:'#6a4320'},over:{n:'Overclock',c:'#3a3346',d:'#e0409a'},pom:{n:'Pomeranian',c:'#ec9d45',d:'#fff0d6'},goose:{n:'Goose',c:'#f2f2ee',d:'#9aa1aa',x:'#f08a2a'},coon:{n:'Maine Coon',c:'#8a6a4a',d:'#4a3420',x:'#9be070'}};
 const PARTS={
- head:{dog:{p:0,s:{atk:1},t:{n:'Howl Beam',m:1.7,e:5}},hawk:{p:220,s:{atk:3,spd:2},t:{n:'Laser Eye',m:2,e:7,pierce:1}},mantis:{p:480,s:{atk:5},t:{n:'Twin Slice',m:1.25,e:6,hits:2}},rhino:{p:900,s:{atk:6,def:3},t:{n:'Horn Rush',m:2.6,e:9}},cheetah:{p:600,s:{atk:2,spd:4},t:{n:'Pounce',m:1.9,e:5}},turtle:{p:450,s:{def:4,hp:15},t:{n:'Shell Ping',m:1.5,e:3}},pom:{p:150,s:{atk:2,spd:1},t:{n:'Yap Blast',m:1.9,e:5}},goose:{p:520,s:{atk:2,def:1},t:{n:'HONK',m:.6,e:8,all:1,stun:1}},coon:{p:700,s:{hp:20,def:2},t:{n:'Power Nap',heal:.5,e:9}}},
- core:{dog:{p:0,s:{def:2,en:10}},turtle:{p:300,s:{hp:30,def:6,en:8}},gorilla:{p:700,s:{hp:45,def:4,atk:4,en:12}},rhino:{p:1200,s:{hp:70,def:9,en:10}},cheetah:{p:650,s:{hp:15,spd:5,en:14}},mantis:{p:550,s:{hp:10,atk:6,en:16}},pom:{p:200,s:{hp:12,def:3,en:12}},goose:{p:480,s:{hp:20,atk:2,en:14}},coon:{p:850,s:{hp:40,def:3,spd:-2},pas:{shrug:.2}},over:{p:-1,s:{hp:90,def:9,atk:9,en:25}}},
- arms:{dog:{p:0,s:{atk:2},k:{n:'Bite',m:1.8,cd:3}},mantis:{p:400,s:{atk:6},k:{n:'Scythe',m:2.4,cd:3}},gorilla:{p:750,s:{atk:9},k:{n:'Ground Pound',m:1.5,cd:3,all:1}},scorpion:{p:1100,s:{atk:7},k:{n:'Tail Spear',m:3,cd:4}},hawk:{p:500,s:{atk:4,spd:2},k:{n:'Dive Talon',m:2,cd:2}},rhino:{p:950,s:{atk:5,def:3},k:{n:'Gore Charge',m:2.8,cd:4}},pom:{p:250,s:{atk:3},k:{n:'Fluff Frenzy',m:.8,hits:3,cd:3}},goose:{p:600,s:{atk:4},k:{n:'Wing Slap',m:1.4,cd:3,stun:1}},coon:{p:900,s:{atk:6},k:{n:'Casual Swat',m:2.2,cd:3,wild:1}}},
- legs:{dog:{p:0,s:{spd:3}},cheetah:{p:450,s:{spd:9}},turtle:{p:350,s:{spd:-2,def:6,hp:25}},hawk:{p:650,s:{spd:6,atk:3}},rhino:{p:800,s:{hp:35,def:4,atk:2,spd:-1}},mantis:{p:550,s:{spd:5,atk:4}},pom:{p:180,s:{spd:5}},goose:{p:420,s:{spd:4,def:2}},coon:{p:650,s:{hp:20,def:3,spd:-1},pas:{shrug:.1}}}
+ head:{dog:{p:0,s:{atk:1},t:{n:'Howl Beam',m:1.7,e:5}},hawk:{p:300,s:{atk:3,spd:2},t:{n:'Laser Eye',m:2,e:7,pierce:1}},mantis:{p:480,s:{atk:5},t:{n:'Twin Slice',m:1.25,e:6,hits:2}},rhino:{p:900,s:{atk:6,def:3},t:{n:'Horn Rush',m:2.6,e:9}},cheetah:{p:600,s:{atk:2,spd:4},t:{n:'Pounce',m:1.9,e:5}},turtle:{p:450,s:{def:4,hp:15},t:{n:'Shell Ping',m:1.5,e:3}},pom:{p:200,s:{atk:2,spd:1},t:{n:'Yap Blast',m:1.8,e:5}},goose:{p:1000,s:{atk:5,def:3,spd:2},t:{n:'HONK',m:.9,e:8,all:1,stun:1}},coon:{p:700,s:{hp:20,def:2},t:{n:'Power Nap',heal:.5,e:9}},gorilla:{p:1800,r:1,s:{atk:8,hp:25,def:2},t:{n:'Chest Slam',m:2.2,e:8,all:1}},scorpion:{p:2200,r:1,s:{atk:10,spd:2},t:{n:'Venom Sting',m:3.2,e:11}}},
+ core:{dog:{p:0,s:{def:2,en:10}},turtle:{p:300,s:{hp:30,def:6,en:8}},gorilla:{p:700,s:{hp:45,def:4,atk:4,en:12}},rhino:{p:1200,s:{hp:70,def:9,en:10}},cheetah:{p:650,s:{hp:15,spd:5,en:14}},mantis:{p:550,s:{hp:10,atk:6,en:16}},pom:{p:200,s:{hp:12,def:3,en:12}},goose:{p:1300,s:{hp:55,atk:5,def:5,en:18}},coon:{p:850,s:{hp:40,def:3,spd:-2},pas:{shrug:.2}},hawk:{p:1900,r:1,s:{hp:35,spd:7,atk:5,en:16}},scorpion:{p:2600,r:1,s:{hp:60,atk:9,def:5,en:20}},over:{p:-1,s:{hp:90,def:9,atk:9,en:25}}},
+ arms:{dog:{p:0,s:{atk:2},k:{n:'Bite',m:1.8,cd:3}},mantis:{p:400,s:{atk:6},k:{n:'Scythe',m:2.4,cd:3}},gorilla:{p:750,s:{atk:9},k:{n:'Ground Pound',m:1.5,cd:3,all:1}},scorpion:{p:1100,s:{atk:7},k:{n:'Tail Spear',m:3,cd:4}},hawk:{p:500,s:{atk:4,spd:2},k:{n:'Dive Talon',m:2,cd:2}},rhino:{p:950,s:{atk:5,def:3},k:{n:'Gore Charge',m:2.8,cd:4}},pom:{p:250,s:{atk:3},k:{n:'Fluff Frenzy',m:.8,hits:3,cd:3}},goose:{p:1100,s:{atk:8,spd:2},k:{n:'Wing Slap',m:1.8,cd:2,stun:1}},coon:{p:900,s:{atk:6},k:{n:'Casual Swat',m:2.2,cd:3,wild:1}},cheetah:{p:1700,r:1,s:{atk:7,spd:6},k:{n:'Rend',m:1.1,hits:3,cd:3}},turtle:{p:1500,r:1,s:{atk:4,def:8,hp:20},k:{n:'Shell Bash',m:2,cd:3,stun:1}}},
+ legs:{dog:{p:0,s:{spd:3}},cheetah:{p:520,s:{spd:9}},turtle:{p:350,s:{spd:-2,def:6,hp:25}},hawk:{p:650,s:{spd:6,atk:3}},rhino:{p:800,s:{hp:35,def:4,atk:2,spd:-1}},mantis:{p:550,s:{spd:5,atk:4}},pom:{p:180,s:{spd:5}},goose:{p:900,s:{spd:8,def:4,hp:15}},coon:{p:650,s:{hp:20,def:3,spd:-1},pas:{shrug:.1}},gorilla:{p:1900,r:1,s:{hp:45,atk:6,def:5,spd:-1}},scorpion:{p:2400,r:1,s:{spd:7,atk:8,def:4}}}
 };
 Object.defineProperty(ANI.dog,'n',{get(){return S.g=='girl'?'Cat':'Dog'}});
 Object.defineProperty(PARTS.head.dog.t,'n',{get(){return S.g=='girl'?'Hiss Beam':'Howl Beam'}});
 Object.defineProperty(PARTS.arms.dog.k,'n',{get(){return S.g=='girl'?'Claw':'Bite'}});
 const reqLv=p=>1;
+const SETS={
+ dog:{n:'Pet Set',t:[[2,{def:1,hp:8}],[4,{atk:3,def:2,hp:20}]]},
+ hawk:{n:'Sky Hunter',t:[[2,{spd:3}],[4,{atk:6,spd:8}]]},
+ mantis:{n:'Ambush Predator',t:[[2,{atk:3}],[4,{atk:8,spd:3}]]},
+ rhino:{n:'Armoured Charge',t:[[2,{hp:20,def:2}],[4,{hp:50,def:6,atk:3}]]},
+ cheetah:{n:'Sprinter',t:[[2,{spd:4}],[4,{spd:10,atk:5}]]},
+ turtle:{n:'Fortress',t:[[2,{def:3,hp:10}],[4,{def:9,hp:45}]]},
+ gorilla:{n:'Brute Force',t:[[2,{atk:5,hp:20}],[4,{atk:10,hp:50,def:3}]],},
+ scorpion:{n:'Deadly Sting',t:[[2,{atk:5}],[4,{atk:12,spd:4,def:3}]]},
+ pom:{n:'Fluff Squad',t:[[2,{spd:2,en:4}],[4,{atk:4,spd:4,en:10}]]},
+ goose:{n:'Untitled Goose Game',t:[[2,{atk:3,def:2}],[4,{atk:8,def:6,spd:5,hp:40,en:10,shrug:.1}]]},
+ coon:{n:'Unbothered',t:[[2,{hp:20}],[4,{hp:60,def:4,shrug:.15}]]}
+};
+function setBon(eq){eq=eq||S.eq;const c={};for(const k of SLOTS)c[eq[k]]=(c[eq[k]]||0)+1;const o=[];
+ for(const a in c){const st=SETS[a];if(!st)continue;let b=null;for(const [n,v] of st.t)if(c[a]>=n)b=[n,v];if(b)o.push({a,name:st.n,c:c[a],n:b[0],b:b[1],max:st.t[st.t.length-1][0]})}return o}
+const bfmt=b=>Object.entries(b).map(([q,v])=>q=='shrug'?Math.round(v*100)+'% shrug':q.toUpperCase()+'+'+v).join(' ');
+const setTxt=()=>setBon().map(x=>`${x.name} ${x.c}/${x.max}: ${bfmt(x.b)}`).join(' · ');
 const SLOTS=['head','core','arms','legs'],SN={head:'Head',core:'Core',arms:'Arms',legs:'Legs'};
 const EN={
  vac:{n:'Vac-Bot',spr:'vac',c:'#d04a4a',hp:22,atk:7,def:2,spd:8,xp:6,cash:15},
@@ -206,9 +223,9 @@ let S=NEW();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.lv)return v}catch(e){}return null};
 const need=l=>Math.round(12*l**1.55);
-function stats(){const L=S.lv-1,s={hp:60+14*L,atk:8+2.5*L,def:4+2*L,spd:10+.7*L,en:20+2.5*L};for(const k of SLOTS){const p=PARTS[k][S.eq[k]].s;for(const q in p)s[q]+=p[q]}const t=S.tr||{};s.atk+=.5*(t.str||0);s.spd+=.5*(t.agi||0);s.hp+=4*(t.tgh||0);s.en+=1.5*(t.foc||0);for(const q in s)s[q]=Math.round(s[q]);return s}
+function stats(){const L=S.lv-1,s={hp:60+14*L,atk:8+2.5*L,def:4+2*L,spd:10+.7*L,en:20+2.5*L};for(const k of SLOTS){const p=PARTS[k][S.eq[k]].s;for(const q in p)s[q]+=p[q]}const t=S.tr||{};s.atk+=.3*(t.str||0);s.spd+=.3*(t.agi||0);s.hp+=2.5*(t.tgh||0);s.en+=.8*(t.foc||0);for(const x of setBon())for(const q in x.b)if(q!='shrug')s[q]+=x.b[q];for(const q in s)s[q]=Math.round(s[q]);return s}
 
-const shrug=()=>SLOTS.reduce((a,k)=>a+((PARTS[k][S.eq[k]].pas||{}).shrug||0),0);
+const shrug=()=>SLOTS.reduce((a,k)=>a+((PARTS[k][S.eq[k]].pas||{}).shrug||0),0)+setBon().reduce((a,x)=>a+(x.b.shrug||0),0);
 /* ---------- map ---------- */
 const M=[...Array(MH)].map(()=>Array(MW).fill('#'));
 {const R=(x0,y0,x1,y1,c)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)M[y][x]=c};
@@ -223,11 +240,11 @@ const M=[...Array(MH)].map(()=>Array(MW).fill('#'));
  R(35,20,45,25,'T');M[25][40]='B';R(29,24,29,25,'#');R(31,29,32,30,'#');R(41,29,42,30,'#');
 }
 const SK=[
- {k:'str',n:'Strength',g:'Barbell Boogie',lv:2,fx:'+0.5 ATK per point',tip:'Mash A to heave the barbell overhead! 3 lifts to win.'},
- {k:'agi',n:'Agility',g:'Hurdle Hustle',lv:4,fx:'+0.5 SPD per point',tip:'Press A to jump each hurdle as it reaches you.'},
- {k:'tgh',n:'Toughness',g:'Brace Yourself',lv:6,fx:'+4 HP per point',tip:'Press A when the marker is in the green. 3 rounds.'},
- {k:'foc',n:'Focus',g:'Zen Blink',lv:8,fx:'+1.5 EN per point',tip:'Wait for GO, then press A fast. Not early! 3 rounds.'}];
-const trP=k=>(S.tr&&S.tr[k])||0,trCap=sk=>Math.max(0,(S.lv-sk.lv+1)*2),trCost=sk=>50+5*trP(sk.k);
+ {k:'str',n:'Strength',g:'Barbell Boogie',lv:2,fx:'+0.3 ATK per point',tip:'Mash A to heave the barbell overhead! 3 lifts to win.'},
+ {k:'agi',n:'Agility',g:'Hurdle Hustle',lv:4,fx:'+0.3 SPD per point',tip:'Press A to jump each hurdle as it reaches you.'},
+ {k:'tgh',n:'Toughness',g:'Brace Yourself',lv:6,fx:'+2.5 HP per point',tip:'Press A when the marker is in the green. 3 rounds.'},
+ {k:'foc',n:'Focus',g:'Zen Blink',lv:8,fx:'+0.8 EN per point',tip:'Wait for GO, then press A fast. Not early! 3 rounds.'}];
+const trP=k=>(S.tr&&S.tr[k])||0,trCap=sk=>Math.max(0,(S.lv-sk.lv+1)*2),trCost=sk=>{const p=trP(sk.k);return Math.round((50+14*p+4*p*p)/10)*10};
 const NPCS=[
  {id:'nia',name:'Newbie Nia',x:10,y:9,g:'girl',pal:{j:'#e0409a',p:'#2a2a3a',h:'#2a1a40'},z:'n',L:2,es:['vac'],xpx:3,
   lines:["Hi! I'm Nia, and I'm a real bolt of lightning!","Get it? Bolt? Because we're robots? ...Fight me!"],win:"You nailed it! And bolted it! I'll stop now.",lose:"Looks like I'm the one who got screwed! Mechanic joke!",no:"Aw, nuts! ...Also a mechanic joke. I'm on a roll.",done:"Next time I'll bring my A-game. And my B-game. Alphabet jokes next!"},
@@ -326,6 +343,8 @@ function drawBoss(k,x,y,t,flash){
  X.restore();
 }
 
+function mechImg(eq,sc,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const old=X;X=c.getContext('2d');X.imageSmoothingEnabled=false;try{drawMech(w/2-2,h-3,eq,sc,0)}finally{X=old}return c.toDataURL()}
+const pic=(eq,sc,w,h,st)=>`<img src="${mechImg(eq,sc,w,h)}" width="${w}" height="${h}" alt="" style="image-rendering:pixelated;flex:none;${st||''}">`;
 /* ---------- state ---------- */
 let mode='title',held=null,dlgQ=[],dlgCb=null,B=null,last=0,tm=0,steps=0;
 const P={x:6,y:6,fx:6,fy:6,mv:0,flip:0};
@@ -360,9 +379,9 @@ function nameScreen(fresh,g){nameCtx={g,fresh};showPanel(`<h3>${fresh?"What's yo
  const i=document.getElementById('nm');i.addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();document.querySelector('[data-a=name]').click()}});setTimeout(()=>{try{i.focus()}catch(e){}},50)}
 function home(){showPanel(`<h3>Home dock</h3><p class="sub">${esc(nm())} · Lv ${S.lv} · $${S.cash}<br>${sline()}</p>
  <button class="pb mb" data-a="equip">Equip parts</button><button class="pb mb" data-a="talk">Talk to Kip</button><button class="pb mb" data-a="look">Change look: ${S.g=='girl'?'Girl':'Boy'}</button><button class="pb mb" data-a="rename">Change name: ${esc(nm())}</button><button class="pb mb" data-a="save">Save game</button><button class="pb mb alt" data-a="close">Leave</button>`)}
-function equip(){let h=`<h3>Equip parts</h3><p class="sub">${sline()}<br>Swap freely, lots of these are sidegrades.</p>`;
+function equip(){let h=`<h3>Equip parts</h3><div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">${pic(S.eq,1.6,100,100)}<p class="sub" style="margin:0">${sline()}${setTxt()?'<br><span style="color:#ffe066">Set bonus: '+setTxt()+'</span>':''}<br>Swap freely, lots of these are sidegrades.</p></div>`;
  for(const sl of SLOTS){h+=`<p class="sub" style="margin:10px 0 2px;opacity:1"><b>${SN[sl]}</b></p>`;
-  for(const k of S.own[sl]){const on=S.eq[sl]==k;h+=`<div class="row"><div><b>${ANI[k].n} ${SN[sl]}</b><small>${pdesc(sl,k)}${on?'':'<br>'+sdiff(sl,k)}</small></div><button class="pb${on?' alt':''}" data-a="eq" data-s="${sl}" data-k="${k}" ${on?'disabled':''}>${on?'On':'Equip'}</button></div>`}}
+  for(const k of S.own[sl]){const on=S.eq[sl]==k;h+=`<div class="row">${pic({...S.eq,[sl]:k},1,62,66)}<div style="flex:1"><b>${PARTS[sl][k].r?'★ ':''}${ANI[k].n} ${SN[sl]}</b><small>${pdesc(sl,k)}${SETS[k]?'<br>Set: '+SETS[k].n:''}${on?'':'<br>'+sdiff(sl,k)}</small></div><button class="pb${on?' alt':''}" data-a="eq" data-s="${sl}" data-k="${k}" ${on?'disabled':''}>${on?'On':'Equip'}</button></div>`}}
  showPanel(h+`<button class="pb mb alt" data-a="${shopMode?'shop':'home'}" style="margin-top:10px">Back</button>`)}
 let shopMode=0;
 function shop(){shopMode=1;showPanel(`<h3>Rustbucket Parts</h3><p class="sub">"Animal frames, fair prices, no refunds, ${esc(nm())}." · You have $${S.cash}<br>${sline()}</p>
@@ -373,9 +392,11 @@ function trainMenu(){let h=`<h3>Training Bay</h3><p class="sub">Coach Rusty: "Pi
  showPanel(h+`<button class="pb mb alt" data-a="shop" style="margin-top:10px">Back</button>`)}
 function buyList(note){let h=`<h3>Buy parts</h3><p class="sub">${note?esc(note)+' · ':''}You have $${S.cash}</p>`;
  for(const sl of SLOTS){h+=`<p class="sub" style="margin:10px 0 2px;opacity:1"><b>${SN[sl]}</b></p>`;for(const k in PARTS[sl]){const p=PARTS[sl][k];if(p.p<=0)continue;const own=S.own[sl].includes(k);
-  h+=`<div class="row"><div><b>${ANI[k].n} ${SN[sl]} · $${p.p}${S.lv<reqLv(p.p)?' · needs Lv '+reqLv(p.p):''}</b><small>${pdesc(sl,k)}${own?'':'<br>'+sdiff(sl,k)}</small></div>${own?'<button class="pb alt" disabled>Owned</button>':`<button class="pb" data-a="buy" data-s="${sl}" data-k="${k}" ${S.cash<p.p||S.lv<reqLv(p.p)?'disabled':''}>${S.lv<reqLv(p.p)?'Lv '+reqLv(p.p):'Buy'}</button>`}</div>`}}
+  h+=`<div class="row">${pic({...S.eq,[sl]:k},1,62,66)}<div style="flex:1"><b>${p.r?'★ RARE · ':''}${ANI[k].n} ${SN[sl]} · $${p.p}</b><small>${pdesc(sl,k)}${SETS[k]?'<br>Set: '+SETS[k].n+' ('+SETS[k].t.map(t=>t[0]+'pc: '+bfmt(t[1])).join(' · ')+')':''}${own?'':'<br>'+sdiff(sl,k)}</small></div>${own?'<button class="pb alt" disabled>Owned</button>':`<button class="pb" data-a="buy" data-s="${sl}" data-k="${k}" ${S.cash<p.p||S.lv<reqLv(p.p)?'disabled':''}>${S.lv<reqLv(p.p)?'Lv '+reqLv(p.p):'Buy'}</button>`}</div>`}}
  showPanel(h+`<button class="pb mb" data-a="equip" style="margin-top:10px">Equip parts</button><button class="pb mb alt" data-a="shop">Back</button>`)}
 function status(){let h=`<h3>Status</h3><p class="sub">${esc(nm())} · Lv ${S.lv} · XP ${S.xp}/${need(S.lv)} · $${S.cash}</p>`;const s=stats();
+ h+=`<div style="text-align:center">${pic(S.eq,1.6,100,100,'display:inline-block')}</div>`;
+ if(setTxt())h+=`<div class="row"><div><b style="color:#ffe066">Set bonus</b><small>${setTxt()}</small></div></div>`;
  h+=`<div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px 16px">${['hp','atk','def','spd','en'].map(k=>`<span><b>${k.toUpperCase()}</b> ${s[k]}</span>`).join('')}${S.f.oc?'<span><b>OVERCLOCKED</b> +25% ATB</span>':''}</div>`;
  for(const sl of SLOTS){const k=S.eq[sl];h+=`<div class="row"><div><b>${SN[sl]}: ${ANI[k].n}</b><small>${pdesc(sl,k)}</small></div></div>`}
  if(SK.some(q=>trP(q.k)))h+=`<div class="row"><div><b>Pilot skills</b><small>${SK.filter(q=>trP(q.k)).map(q=>q.n+' '+trP(q.k)).join(' · ')} (work with any frame)</small></div></div>`;
@@ -452,7 +473,7 @@ function drawMap(){
 
 /* ---------- battle ---------- */
 function mkE(k,L){const d=EN[k];if(d.fixed)return{k,d,L:d.L,n:d.n,hp:d.hp,max:d.hp,atk:d.atk,def:d.def,spd:d.spd,g:0,acts:0,ch:0,fl:0,xp:d.xp,cash:d.cash};
- const m=1+.3*(L-1),hp=Math.round(d.hp*m*.85);return{k,d,L,n:d.n+' L'+L,hp,max:hp,atk:(d.atk+1.6*(L-1))*.8,def:d.def+1*(L-1),spd:d.spd+.4*L,g:Math.random()*40,acts:0,ch:0,fl:0,xp:Math.max(2,Math.round(d.xp*L*.6)),cash:d.cash*L+ri(0,10)}}
+ const m=1+.3*(L-1),hp=Math.round(d.hp*m*Math.min(1.1,.85+.03*(L-1)));return{k,d,L,n:d.n+' L'+L,hp,max:hp,atk:(d.atk+1.6*(L-1))*Math.min(1.05,.8+.03*(L-1)),def:d.def+1.2*(L-1),spd:d.spd+.4*L,g:Math.random()*40,acts:0,ch:0,fl:0,xp:Math.max(2,Math.round(d.xp*L*.6)),cash:d.cash*L+ri(0,10)}}
 function startBattle(z,boss,npc){const s=stats(),es=[];
  if(npc){for(const k of npc.es){const e=mkE(k,npc.L);e.xp=Math.round(e.xp*npc.xpx);e.cash=Math.round(e.cash*1.5);es.push(e)}}
  else if(boss)es.push(mkE(boss));else{const n=S.lv<3?1:z=='n'?1+(Math.random()<.15):1+(Math.random()<.25)+(Math.random()<.06);for(let i=0;i<n;i++)es.push(mkE(pick(ZN[z].e),ri(...ZN[z].lv)))}
@@ -467,7 +488,7 @@ const pdmg=(L,pow,A,D)=>Math.max(1,Math.floor(((2*L/5+2)*pow*A/Math.max(1,D)/50+
 const accOf=m=>m>=2.4?85:m>=1.8?90:100;
 function hitE(e,m,o={}){const p=B.p;if(e.hp<=0)return'';
  if(!o.pierce&&Math.random()*100>=accOf(m)){fl(e.x,e.y-30,'MISS','#aab');return'missed'}
- const crit=Math.random()<1/16;let dm=Math.max(1,Math.round(pdmg(S.lv,50*m,p.atk,e.def)*1.3));if(crit)dm=Math.round(dm*1.5);
+ const crit=Math.random()<1/16;let dm=Math.max(1,Math.round(pdmg(S.lv,50*m,p.atk,e.def)*1.2));if(crit)dm=Math.round(dm*1.5);
  e.hp=Math.max(0,e.hp-dm);e.fl=.3;fl(e.x,e.y-30,(crit?'CRIT ':'')+dm,crit?'#ffe066':'#fff');
  if(o.stun&&e.hp>0){e.g=0;e.stun=e.d.boss?1.2:3}
  return (crit?'Critical hit! ':'')+dm+(o.stun&&e.hp>0?' (stunned)':'')}
@@ -595,7 +616,7 @@ function drawTrain(t){if(!TR)return;const d=TR.d,k=TR.sk.k,R=(c,a,b,w,h)=>{X.fil
 function curBtns(){if(panelOpen())return[...panel.querySelectorAll('button')].filter(b=>!b.disabled);
  if(mode=='battle'&&B&&B.ph=='menu'){const s=$('#sub');if(s.style.display=='grid')return[...s.querySelectorAll('button')].filter(b=>!b.disabled);return[...document.querySelectorAll('#cg .cb')]}return[]}
 let keySig='';
-function refreshKeys(){const l=curBtns(),sig=mode+l.length+l.map(b=>b.textContent.slice(0,8)+b.disabled).join('|');if(sig==keySig)return;keySig=sig;
+function refreshKeys(){const l=curBtns(),sig=mode+l.length+l.map(b=>b.textContent.slice(0,8)+b.disabled).join('|'),stale=l.slice(0,9).some((b,i)=>b.dataset.n!=i+1);if(sig==keySig&&!stale)return;keySig=sig;
  document.querySelectorAll('[data-n]').forEach(b=>b.removeAttribute('data-n'));l.slice(0,9).forEach((b,i)=>b.setAttribute('data-n',i+1))}
 /* ---------- loop ---------- */
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;tm+=dt;

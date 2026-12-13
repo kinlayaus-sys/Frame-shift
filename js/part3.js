@@ -129,7 +129,7 @@ function genFloor(n,keep){S.floor=n;S.best=Math.max(S.best||1,n);regF(n);const t
  FL={n,npcs:npcs2};renderMap();
  if(!keep||M[S.y]==null||SOLID.has(tile(S.x,S.y))){S.x=23;S.y=27}
  P.x=P.fx=K.x=K.fx=S.x;P.y=P.fy=S.y;K.y=K.fy=S.y+1;save();if(!keep&&!S.f['hb'+n])setTimeout(()=>{if(S.floor==n&&mode=='map')msg('KIP: My scanner is picking up something odd hiding on this floor...')},900)}
-function leaveTower(){S.floor=0;FL=null;buildCity();renderMap();S.x=40;S.y=26;P.x=P.fx=40;P.y=P.fy=26;K.y=K.fy=27;save();hud()}
+function leaveTower(){S.floor=0;FL=null;buildCity();renderMap();S.x=40;S.y=26;P.x=P.fx=K.x=K.fx=40;P.y=P.fy=26;K.y=K.fy=27;save();hud()}
 function questTalk(n){const q=S.q;
  if(S.f['n_'+n.id]){dialog([n.name+': "Thanks again! The cables are safe, mostly."'])}
  else if(q&&q.id==n.id){if(q.kills>=q.need)showPanel(`<h3>${esc(n.name)}</h3><p class="sub">"You got them all! Here is your reward: $${q.reward}."</p><button class="pb mb" data-a="qdone">Claim reward</button>`);else dialog([n.name+': "Bots down so far: '+q.kills+'/'+q.need+'. Keep going!"'])}

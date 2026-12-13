@@ -67,7 +67,7 @@ canvas{width:100%;height:100%;display:block;image-rendering:pixelated;image-rend
 .notes kbd{font:13px ui-monospace,monospace;background:light-dark(#fff,#2a2e2c);padding:1px 5px;border-radius:4px}
 </style>
 <main>
-<header><h1>Frame Shift</h1><span>prototype v0.7</span></header>
+<header><h1>Frame Shift</h1><span>prototype v0.8</span></header>
 <div class="dev">
  <div class="bez"><div class="scr">
   <canvas id="scr" width="256" height="224"></canvas>
@@ -147,13 +147,16 @@ const SPR={
  parcel:["............","..kkkkkkkk..","..kyyyyyyk..","..kymmmmyk..","..kyyyyyyk..","..kkkkkkkk..","..krrrrrrk..","..kreerrek..","..krrrrrrk..","..kkkkkkkk..","..km....mk..","..kk....kk.."],
  sec:["....kkkk....","...krrrrk...","...keeeek...","...krrrrk...","..kkkkkkkk..",".kmrrrrrrmk.",".kmrrrrrrmk.",".km.rrrr.mk.","....kkkk....","....rr.rr...","....rr.rr...","...kkk.kkk.."],
  hero:["....hhhh....","...hhhhhh...","...hssssh...","...sksssk...","...ssssss...","....ssss....","..jjjjjjjj..",".jjjjjjjjjj.",".sjjjjjjjjs.",".s.jjjjjj.s.","...pppppp...","...pp..pp...","...pp..pp...","..ww....ww.."],
+ heroG:["....hhhh....","...hhhhhh...","..hhhssshh..","..hsksssksh.","..hssssssh..","..h.ssss.h..","..hjjjjjjh..",".jjjjjjjjjj.",".sjjjjjjjjs.",".s.jjjjjj.s.","...pppppp...","...pp..pp...","...pp..pp...","..ww....ww.."],
  kip:["..........t.",".........tt.","........kggk","tt......gegg",".tgggggggggk","..gggggggg..","..gtttttttg.","..gg....gg..","..kk....kk.."]
 };
 const HPAL={k:KC,h:'#3b2a20',s:'#f1c27d',j:'#e8613a',p:'#34406b',w:'#f4f4f4'};
+const HPALG=Object.assign({},HPAL,{h:'#6a2f1c',j:'#2fb5a6',p:'#3a2f5a'});
+const heroSpr=()=>S.g=='girl'?[SPR.heroG,HPALG]:[SPR.hero,HPAL];
 const KPAL={k:KC,g:'#c9d1d9',t:TE,e:'#7ff7e6'};
 
 /* ---------- save ---------- */
-const NEW=()=>({lv:1,xp:0,cash:0,own:{head:['dog'],core:['dog'],arms:['dog'],legs:['dog']},eq:{head:'dog',core:'dog',arms:'dog',legs:'dog'},x:6,y:6,f:{},kicks:0,dice:1});
+const NEW=()=>({lv:1,xp:0,cash:0,own:{head:['dog'],core:['dog'],arms:['dog'],legs:['dog']},eq:{head:'dog',core:'dog',arms:'dog',legs:'dog'},x:6,y:6,f:{},kicks:0,dice:1,g:'boy'});
 let S=NEW();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.lv)return v}catch(e){}return null};
@@ -274,6 +277,8 @@ function closePanel(){panel.style.display='none'}
 function hud(){const z=ZN[tile(P.x,P.y)];$('#h1').textContent=`Lv ${S.lv} · XP ${S.xp}/${need(S.lv)}`;$('#h2').textContent='$'+S.cash;$('#h3').textContent=z?z.n:(P.y<16&&P.x<22?'Home block':'Streets')}
 function ctl(b){$('#pad').style.display=b?'none':'flex';$('#cmd').style.display=b?'block':'none';$('#hud').style.display=b?'none':'flex';$('#stbtn').style.display=b?'none':'block'}
 
+function icon(g){const rows=g=='girl'?SPR.heroG:SPR.hero,pal=g=='girl'?HPALG:HPAL,c=document.createElement('canvas');c.width=12*4;c.height=14*4;const x=c.getContext('2d');
+ rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){if(r[i]=='.')continue;x.fillStyle=pal[r[i]];x.fillRect(i*4,j*4,4,4)}});return c.toDataURL()}
 /* ---------- menus ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function pdesc(sl,k){const p=PARTS[sl][k],s=Object.entries(p.s).map(([a,b])=>a.toUpperCase()+(b>0?'+':'')+b).join(' ');let x='';
@@ -282,8 +287,9 @@ function pdesc(sl,k){const p=PARTS[sl][k],s=Object.entries(p.s).map(([a,b])=>a.t
  if(p.pas)x+=` · Passive: ${Math.round(p.pas.shrug*100)}% chance to shrug off a hit`;return s+x}
 function sdiff(sl,k){const cur=PARTS[sl][S.eq[sl]].s,nw=PARTS[sl][k].s,ks=new Set([...Object.keys(cur),...Object.keys(nw)]);const o=[];for(const q of ks){const d=(nw[q]||0)-(cur[q]||0);if(d)o.push(`<span style="color:${d>0?'#7be08a':'#ff8a8a'}">${q.toUpperCase()} ${d>0?'+':''}${d}</span>`)}return o.length?'vs equipped: '+o.join(' '):'same stats as equipped'}
 const sline=()=>{const s=stats();return `HP ${s.hp} · ATK ${s.atk} · DEF ${s.def} · SPD ${s.spd} · EN ${s.en}${S.f.oc?' · OVERCLOCKED':''}`};
+function pickLook(){panel.style.background='';showPanel(`<h3>Who's the pilot?</h3><p class="sub">You can change this any time at home.</p><div style="display:flex;gap:10px"><button class="pb" data-a="pick" data-k="boy" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('boy')}" width="48" height="56" style="image-rendering:pixelated" alt="">Boy</button><button class="pb" data-a="pick" data-k="girl" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('girl')}" width="48" height="56" style="image-rendering:pixelated" alt="">Girl</button></div>`)}
 function home(){showPanel(`<h3>Home dock</h3><p class="sub">Lv ${S.lv} · $${S.cash}<br>${sline()}</p>
- <button class="pb mb" data-a="equip">Equip parts</button><button class="pb mb" data-a="talk">Talk to Kip</button><button class="pb mb" data-a="save">Save game</button><button class="pb mb alt" data-a="close">Leave</button>`)}
+ <button class="pb mb" data-a="equip">Equip parts</button><button class="pb mb" data-a="talk">Talk to Kip</button><button class="pb mb" data-a="look">Change look: ${S.g=='girl'?'Girl':'Boy'}</button><button class="pb mb" data-a="save">Save game</button><button class="pb mb alt" data-a="close">Leave</button>`)}
 function equip(){let h=`<h3>Equip parts</h3><p class="sub">${sline()}<br>Swap freely, lots of these are sidegrades.</p>`;
  for(const sl of SLOTS){h+=`<p class="sub" style="margin:10px 0 2px;opacity:1"><b>${SN[sl]}</b></p>`;
   for(const k of S.own[sl]){const on=S.eq[sl]==k;h+=`<div class="row"><div><b>${ANI[k].n} ${SN[sl]}</b><small>${pdesc(sl,k)}${on?'':'<br>'+sdiff(sl,k)}</small></div><button class="pb${on?' alt':''}" data-a="eq" data-s="${sl}" data-k="${k}" ${on?'disabled':''}>${on?'On':'Equip'}</button></div>`}}
@@ -316,7 +322,9 @@ panel.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.d
  else if(a=='eq'){S.eq[sl]=k;save();equip()}
  else if(a=='buyl')buyList();
  else if(a=='buy'){const p=PARTS[sl][k].p;if(S.cash>=p){S.cash-=p;S.own[sl].push(k);save();buyList(`Bought ${ANI[k].n} ${SN[sl]}! Equip it under Equip parts`)}}
- else if(a=='new'){S=NEW();save();start(true)}else if(a=='cont'){start(false)}
+ else if(a=='new')pickLook();
+ else if(a=='pick'){S=NEW();S.g=k;save();start(true)}
+ else if(a=='look'){S.g=S.g=='girl'?'boy':'girl';save();home()}else if(a=='cont'){start(false)}
  else if(a=='dice'){S.dice=S.dice?0:1;save();status()}
  else if(a=='help'){closePanel();notes.hidden=false;notes.scrollIntoView({behavior:'smooth'})}
  else if(a=='tower'){closePanel();startBattle('c','halo')}
@@ -353,7 +361,7 @@ function drawMap(){
  const cx=Math.round(Math.max(0,Math.min(MW*T-256,px+8-128))),cy=Math.round(Math.max(0,Math.min(MH*T-224,py+8-112)));
  X.drawImage(MC,cx,cy,256,224,0,0,256,224);
  const bob=P.mv>0?Math.round(Math.sin(P.mv*Math.PI)):0;
- const kip=()=>spr(SPR.kip,KPAL,Math.round(kx-cx+2),Math.round(ky-cy+6-bob),1,K.x<K.fx||(K.x==K.fx&&P.flip)),hero=()=>spr(SPR.hero,HPAL,Math.round(px-cx+2),Math.round(py-cy+1-bob),1,P.flip);
+ const kip=()=>spr(SPR.kip,KPAL,Math.round(kx-cx+2),Math.round(ky-cy+6-bob),1,K.x<K.fx||(K.x==K.fx&&P.flip)),hero=()=>spr(heroSpr()[0],heroSpr()[1],Math.round(px-cx+2),Math.round(py-cy+1-bob),1,P.flip);
  if(ky<py){kip();hero()}else{hero();kip()}
 }
 

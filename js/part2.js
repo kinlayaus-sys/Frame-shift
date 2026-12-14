@@ -122,8 +122,11 @@ const D={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
 const msgEl=$('#msg'),dlgEl=$('#dlg'),panel=$('#panel');
 let msgT=0;
 const kn=()=>S.g=='girl'?'Mochi':'Kip',K2=t=>String(t).replace(/\bKIP\b/g,kn().toUpperCase()).replace(/\bKip\b/g,kn());
-const msg=s=>{msgEl.textContent=K2(s);msgEl.style.display='block';msgT=Math.max(2.2,s.length/22)/(SET.fast?1.6:1)};
-function dialog(lines,cb){dlgQ=lines.slice();dlgCb=cb||null;held=null;nextDlg()}
+let logB=null;
+function addLog(t){const l=document.getElementById('log');if(!l||!B)return;if(logB!==B){logB=B;const d=document.createElement('div');d.className='sep';d.textContent='Battle: '+(B.npc?B.npc.name:B.boss?EN[B.boss].n:B.es.map(e=>e.n).join(', '));l.appendChild(d)}
+ const d=document.createElement('div');d.textContent=K2(t);l.appendChild(d);while(l.childElementCount>80)l.removeChild(l.firstChild);l.scrollTop=l.scrollHeight}
+const msg=s=>{if(mode=='battle'&&B)addLog(s);msgEl.textContent=K2(s);msgEl.style.display='block';msgT=Math.max(2.2,s.length/22)/(SET.fast?1.6:1)};
+function dialog(lines,cb){if(mode=='battle'&&B)lines.forEach(addLog);dlgQ=lines.slice();dlgCb=cb||null;held=null;nextDlg()}
 function nextDlg(){if(!dlgQ.length){dlgEl.style.display='none';const c=dlgCb;dlgCb=null;if(c)c();return}dlgEl.textContent=K2(dlgQ.shift());dlgEl.style.display='block'}
 const dlgOpen=()=>dlgEl.style.display=='block';
 const panelOpen=()=>panel.style.display=='block';
@@ -136,12 +139,12 @@ function icon(g){const rows=g=='girl'?SPR.heroG:SPR.hero,pal=g=='girl'?HPALG:HPA
  rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){if(r[i]=='.')continue;x.fillStyle=pal[r[i]];x.fillRect(i*4,j*4,4,4)}});return c.toDataURL()}
 /* ---------- menus ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function pdesc(sl,k){const p=PARTS[sl][k],s=Object.entries(p.s).map(([a,b])=>a.toUpperCase()+(b>0?'+':'')+b).join(' ');let x='';
- if(p.t)x=p.t.heal?` · Tech: ${p.t.n} (${p.t.e} EN, heal ${p.t.heal*100}%)`:` · Tech: ${p.t.n} (${p.t.e} EN, ${p.t.hits?p.t.hits+'×'+p.t.m:p.t.m}×${p.t.all?' all foes':''}${p.t.pierce?', never misses':''}${p.t.stun?', stuns':''})`;
- if(p.k)x=` · Skill: ${p.k.n} (${p.k.hits?p.k.hits+'×':''}${p.k.m}×${p.k.all?' all foes':''}${p.k.stun?', stuns':''}${p.k.wild?', wildly random':''}, ${p.k.cd}-turn cooldown)`;
+function pdesc(sl,k){const p=PARTS[sl][k],s=Object.entries(pst(k,sl)).map(([a,b])=>lab2(a)+(b>0?'+':'')+b).join(' ');let x='';
+ if(p.t)x=p.t.heal?` · Tech: ${p.t.n} (${p.t.e} EN, heal ${p.t.heal*100}%)`:` · Tech: ${p.t.n} (${p.t.e} EN, ${p.t.hits?p.t.hits+'×'+p.t.m:p.t.m}×${p.t.all?' all foes':''}${p.t.pierce?', never misses':''}${p.t.stun?', stuns':''}${p.t.ph?', physical':''})`;
+ if(p.k)x=` · Skill: ${p.k.n} (${p.k.hits?p.k.hits+'×':''}${p.k.m}×${p.k.all?' all foes':''}${p.k.stun?', stuns':''}${p.k.pierce?', never misses':''}${p.k.sp?', special':''}${p.k.wild?', wildly random':''}, ${p.k.cd}-turn cooldown)`;
  if(p.pas)x+=` · Passive: ${Math.round(p.pas.shrug*100)}% chance to shrug off a hit`;return s+x}
-function sdiff(sl,k){const cur=PARTS[sl][S.eq[sl]].s,nw=PARTS[sl][k].s,ks=new Set([...Object.keys(cur),...Object.keys(nw)]);const o=[];for(const q of ks){const d=(nw[q]||0)-(cur[q]||0);if(d)o.push(`<span style="color:${d>0?'#7be08a':'#ff8a8a'}">${q.toUpperCase()} ${d>0?'+':''}${d}</span>`)}return o.length?'vs equipped: '+o.join(' '):'same stats as equipped'}
-const sline=()=>{const s=stats();return `HP ${s.hp} · ATK ${s.atk} · DEF ${s.def} · SPD ${s.spd} · EN ${s.en}${S.f.oc?' · OVERCLOCKED':''}`};
+function sdiff(sl,k){const cur=pst(S.eq[sl],sl),nw=pst(k,sl),ks=new Set([...Object.keys(cur),...Object.keys(nw)]);const o=[];for(const q of ks){const d=(nw[q]||0)-(cur[q]||0);if(d)o.push(`<span style="color:${d>0?'#7be08a':'#ff8a8a'}">${lab2(q)} ${d>0?'+':''}${d}</span>`)}return o.length?'vs equipped: '+o.join(' '):'same stats as equipped'}
+const sline=()=>{const s=stats();return `HP ${s.hp} · ATK ${s.atk} · SP.ATK ${s.sa} · DEF ${s.def} · SP.DEF ${s.sd} · SPD ${s.spd} · EN ${s.en}${S.f.oc?' · OVERCLOCKED':''}`};
 function pickLook(){panel.style.background='';showPanel(`<h3>Who's the pilot?</h3><p class="sub">Boy gets Kip the robot dog, girl gets Mochi the robot cat. You can change it any time at home.</p><div style="display:flex;gap:10px"><button class="pb" data-a="pick" data-k="boy" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('boy')}" width="48" height="56" style="image-rendering:pixelated" alt="">Boy</button><button class="pb" data-a="pick" data-k="girl" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px"><img src="${icon('girl')}" width="48" height="56" style="image-rendering:pixelated" alt="">Girl</button></div>`)}
 let nameCtx={g:'boy',fresh:1};
 function nameScreen(fresh,g){nameCtx={g,fresh};showPanel(`<h3>${fresh?"What's your name?":'Change name'}</h3><p class="sub">Kip and everyone in Harbour City will call you this. Up to 12 letters.</p><input id="nm" maxlength="12" value="${fresh?'':esc(S.name||'')}" placeholder="Pilot" autocomplete="off" autocapitalize="words" spellcheck="false" style="width:100%;font:inherit;font-size:20px;padding:10px 12px;border-radius:6px;border:2px solid #fff;background:#0d0c14;color:#fff;margin:0 0 10px"><button class="pb mb" data-a="name">${fresh?'Start game':'Save name'}</button>${fresh?'':'<button class="pb mb alt" data-a="home">Cancel</button>'}`);

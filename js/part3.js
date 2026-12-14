@@ -11,7 +11,7 @@ function buyList(note){let h=`<h3>Buy parts</h3><p class="sub">${note?esc(note)+
 function status(){let h=`<h3>Status</h3><p class="sub">${esc(nm())} · Lv ${S.lv} · XP ${S.xp}/${need(S.lv)} · $${S.cash}</p>`;const s=stats();
  h+=`<div style="text-align:center">${pic(S.eq,1.6,100,100,'display:inline-block')}</div>`;
  if(setTxt())h+=`<div class="row"><div><b style="color:#ffe066">Set bonus</b><small>${setTxt()}</small></div></div>`;
- h+=`<div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px 16px">${['hp','atk','def','spd','en'].map(k=>`<span><b>${k.toUpperCase()}</b> ${s[k]}</span>`).join('')}${S.f.oc?'<span><b>OVERCLOCKED</b> +25% ATB</span>':''}</div>`;
+ h+=`<div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px 16px">${['hp','atk','sa','def','sd','spd','en'].map(k=>`<span><b>${lab2(k)}</b> ${s[k]}</span>`).join('')}${S.f.oc?'<span><b>OVERCLOCKED</b> +25% ATB</span>':''}</div>`;
  for(const sl of SLOTS){const k=S.eq[sl];h+=`<div class="row"><div><b>${SN[sl]}: ${ANI[k].n}</b><small>${pdesc(sl,k)}</small></div></div>`}
  if(SK.some(q=>trP(q.k)))h+=`<div class="row"><div><b>Pilot skills</b><small>${SK.filter(q=>trP(q.k)).map(q=>q.n+' '+trP(q.k)).join(' · ')} (work with any frame)</small></div></div>`;
  {const st3=stats();h+=`<div class="row"><div><b>Maintenance Kit ${kit().c}/${kit().m}</b><small>Heals ${Math.round(KH*100)}% HP per charge. Refills at your home dock. Rarely refills from fights. Every boss you beat adds a max charge.</small></div><button class="pb" data-a="usekit" ${kit().c>0&&curHp()<st3.hp?'':'disabled'}>Use</button></div>`}
@@ -165,7 +165,7 @@ function startBattle(z,boss,npc){const s=stats(),es=[];
  else if(boss)es.push(mkE(boss));else{const n=S.lv<3?1:z=='n'?1+(Math.random()<.15):1+(Math.random()<.25)+(Math.random()<.06);for(let i=0;i<n;i++)es.push(mkE(pick(ZN[z].e),ri(...ZN[z].lv)+Math.min(6,Math.floor(Math.max(0,S.lv-ZN[z].lv[1])*.6))))}
  const pos=boss?[[190,150]]:es.length==1?[[190,150]]:es.length==2?[[175,130],[215,165]]:[[170,120],[215,140],[180,172]];
  es.forEach((e,i)=>{e.x=pos[i][0];e.y=pos[i][1]});
- B={z,es,boss,npc,ph:'intro',t:1.1,fl:[],shake:0,lunge:0,warned:0,p:{hp:curHp(),max:s.hp,en:Math.min(s.en,Math.round(S.en==null?s.en:S.en)),emax:s.en,atk:s.atk,def:s.def,spd:s.spd,g:Math.random()*40,cd:0,df:0}};
+ B={z,es,boss,npc,ph:'intro',t:1.1,fl:[],shake:0,lunge:0,warned:0,p:{hp:curHp(),max:s.hp,en:Math.min(s.en,Math.round(S.en==null?s.en:S.en)),emax:s.en,atk:s.atk,sa:s.sa,def:s.def,sd:s.sd,spd:s.spd,g:Math.random()*40,cd:0,df:0}};
  mode='battle';ctl(1);cmdState(0);msg(npc?npc.name+' challenges you to a duel!':boss?EN[boss].n+' blocks your path!':es.length>1?'Glitched bots ambush you!':es[0].d.n+': "'+(TAUNT[es[0].k]||'Bzzt!')+'"')}
 const alive=()=>B.es.filter(e=>e.hp>0);
 const lab=e=>B.es.length>1?'ABC'[B.es.indexOf(e)]+') '+e.n:e.n;
@@ -174,7 +174,12 @@ const pdmg=(L,pow,A,D)=>Math.max(1,Math.floor(((2*L/5+2)*pow*A/Math.max(1,D)/50+
 const accOf=m=>m>=2.4?85:m>=1.8?90:100;
 function hitE(e,m,o={}){const p=B.p;if(e.hp<=0)return'';
  if(!o.pierce&&Math.random()*100>=accOf(m)){fl(e.x,e.y-30,'MISS','#aab');return'missed'}
- const crit=Math.random()<1/16;let dm=Math.max(1,Math.round(pdmg(S.lv,50*m,p.atk,e.def)*1.2*(p.ct||1)));if(crit)dm=Math.round(dm*1.5);
+ const crit=Math.random()<1/16;let dm=Math.max(1,Math.round(pdmg(S.lv,50*m,o.sp?p.sa:p.atk,e.def)*1.2*(p.ct||1)));if(crit)dm=Math.round(dm*1.5);
  e.hp=Math.max(0,e.hp-dm);e.fl=.3;fl(e.x,e.y-30,(crit?'CRIT ':'')+dm,crit?'#ffe066':'#fff');
  if(o.stun&&e.hp>0){e.g=0;e.stun=e.d.boss?1.2:3}
  return (crit?'Critical hit! ':'')+dm+(o.stun&&e.hp>0?' (stunned)':'')}
+function hurtP(e,mult,big){const p=B.p;mult*=(e.d.pw||1);
+ if(!big&&Math.random()<.05){fl(60,100,'MISS','#aab');return{d:0,note:'missed'}}
+ if(Math.random()<shrug()){fl(60,100,'MEH','#9be070');return{d:0,note:"Kip couldn't care less. No damage."}}
+ const sp=!!(big||e.d.spr=='drone'),crit=!big&&Math.random()<1/16;let dm=pdmg(e.L||1,50*mult,e.atk,sp?p.sd:p.def);if(crit)dm=Math.round(dm*1.5);if(p.df)dm=Math.max(1,Math.round(dm*(big?.25:.5)));
+ p.hp=Math.max(0,p.hp-dm);B.shake=.35;fl(60,100,dm,'#ff6b6b');return{d:dm,sp,note:crit?'Critical hit!':''}}

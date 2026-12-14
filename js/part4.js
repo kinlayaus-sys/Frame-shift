@@ -1,18 +1,13 @@
 
-function hurtP(e,mult,big){const p=B.p;mult*=(e.d.pw||1);
- if(!big&&Math.random()<.05){fl(60,100,'MISS','#aab');return{d:0,note:'missed'}}
- if(Math.random()<shrug()){fl(60,100,'MEH','#9be070');return{d:0,note:"Kip couldn't care less. No damage."}}
- const crit=!big&&Math.random()<1/16;let dm=pdmg(e.L||1,50*mult,e.atk,p.def);if(crit)dm=Math.round(dm*1.5);if(p.df)dm=Math.max(1,Math.round(dm*(big?.25:.5)));
- p.hp=Math.max(0,p.hp-dm);B.shake=.35;fl(60,100,dm,'#ff6b6b');return{d:dm,note:crit?'Critical hit!':''}}
 function act(type,tg,extra){const p=B.p,es=alive();let m='',r=[];
  if(type=='atk'){r.push([tg,hitE(tg,1)]);m='Kip strikes!'}
  else if(type=='def'){p.df=1;p.ct=1.5;p.en=Math.min(p.emax,p.en+7);m='Kip braces for impact. (+7 EN, next hit +50%)'}
  else if(type=='skl'){const k=PARTS.arms[S.eq.arms].k;p.cd=k.cd;let mm=k.m;if(k.wild){mm=pick([.5,1,3]);m=mm==3?'Casual Swat... suddenly cares a LOT! ':mm==.5?'Casual Swat... half-hearted. ':'Casual Swat! '}else m=k.n+'! ';
-  for(const e of (k.all?es:[tg]))for(let i=0;i<(k.hits||1);i++)r.push([e,hitE(e,mm,{stun:k.stun})])}
+  for(const e of (k.all?es:[tg]))for(let i=0;i<(k.hits||1);i++)r.push([e,hitE(e,mm,{stun:k.stun,pierce:k.pierce,sp:k.sp})])}
  else if(type=='tech'){if(extra=='patch'){p.en-=6;const h=Math.round(p.max*.3);p.hp=Math.min(p.max,p.hp+h);fl(60,100,'+'+h,'#7be08a');m='KIP: Patching you up!'}
   else{const t=PARTS.head[S.eq.head].t;p.en-=t.e;m=t.n+'! ';
    if(t.heal){const h=Math.round(p.max*t.heal);p.hp=Math.min(p.max,p.hp+h);fl(60,100,'+'+h,'#7be08a');m='Kip curls up for a Power Nap. Purr.'}
-   else for(const e of (t.all?es:[tg]))for(let i=0;i<(t.hits||1);i++)r.push([e,hitE(e,t.m,{pierce:t.pierce,stun:t.stun})])}}
+   else for(const e of (t.all?es:[tg]))for(let i=0;i<(t.hits||1);i++)r.push([e,hitE(e,t.m,{pierce:t.pierce,stun:t.stun,sp:!t.ph})])}}
  if(type!='def')p.ct=0;
  const gm=new Map();for(const [e,x] of r){if(!x)continue;if(!gm.has(e))gm.set(e,[]);gm.get(e).push(x)}
  const out=[...gm].map(([e,l])=>(B.es.length>1?lab(e)+': ':'')+l.join(', ')+(e.hp<=0?' (DEFEATED)':'')).join(' | ');
@@ -20,7 +15,7 @@ function act(type,tg,extra){const p=B.p,es=alive();let m='',r=[];
 function enemyAct(e){const d=e.d;e.acts++;let m;
  if(e.ch){e.ch=0;const h=hurtP(e,d.bm||2.5,1);m=`${lab(e)} unleashes ${d.bn||'OVERDRIVE'}! ${h.d} damage${B.p.df?' (blocked most of it)':''}`}
  else if(d.big&&e.acts%3==0){e.ch=1;m=`${lab(e)} is charging up... Defend!`}
- else{const h=hurtP(e,1,0);m=h.d?`${lab(e)} attacks for ${h.d}.${h.note?' '+h.note:''}`:`${lab(e)} attacks... ${h.note}`}
+ else{const h=hurtP(e,1,0);m=h.d?`${lab(e)} ${h.sp?'zaps you for':'attacks for'} ${h.d}.${h.note?' '+h.note:''}`:`${lab(e)} attacks... ${h.note}`}
  e.fl=.15;e.mk=1;msg(m);B.ph='anim';B.t=1;
  if(!B.warned&&B.p.hp>0&&B.p.hp<B.p.max*.3){B.warned=1;setTimeout(()=>B&&msg('KIP: Hang in there! Try Patch Up!'),900)}}
 function turnStart(){const p=B.p;p.g=100;if(p.cd>0)p.cd--;p.df=0;p.en=Math.min(p.emax,p.en+3);B.ph='menu';cmdState(1)}
@@ -72,7 +67,7 @@ function win(){S.hp=B.p.hp;S.en=Math.min(B.p.emax,B.p.en+Math.round(B.p.emax*.3)
   for(let i=0;i<nd;i++)if(Math.random()<c2){const r=Math.random()*100,k=r<45?['potion','hipotion','xpotion'][tr]:r<68?['ether','ether','hiether'][tr]:r<80?'grenade':r<90?'phoenix':r<96?'smoke':'tent',a=inv();if((a[k]||0)<99){a[k]=(a[k]||0)+1;L.push('Item found: '+ITEMS[k].n+'!')}}}
  {const kk=kit();if(boss){kk.m=Math.min(12,kk.m+1);kk.c=kk.m;L.push('Boss cleared! Maintenance Kit max charges +1 (now '+kk.m+'), fully recharged.')}else if(kk.c<kk.m&&Math.random()<(B.npc?.12:.03)){kk.c=kk.m;L.push('You salvaged parts: Maintenance Kit fully recharged!')}}
  const s0=stats();let up=0;while(S.xp>=need(S.lv)){S.xp-=need(S.lv);S.lv++;up++}
- if(up){const s1=stats();S.hp+=s1.hp-s0.hp;L.push(`Level up! Kip's frame is now Lv ${S.lv}.`,['hp','atk','def','spd','en'].map(q=>q.toUpperCase()+' +'+(s1[q]-s0[q])).join('  '));const nw=[];for(const sl of SLOTS)for(const k in PARTS[sl]){const p=PARTS[sl][k].p;if(p>0&&reqLv(p)>S.lv-up&&reqLv(p)<=S.lv)nw.push(ANI[k].n+' '+SN[sl])}if(nw.length)L.push('New parts unlocked at the shop: '+nw.join(', ')+'.')}
+ if(up){const s1=stats();S.hp+=s1.hp-s0.hp;L.push(`Level up! Kip's frame is now Lv ${S.lv}.`,['hp','atk','sa','def','sd','spd','en'].map(q=>lab2(q)+' +'+(s1[q]-s0[q])).join('  '));const nw=[];for(const sl of SLOTS)for(const k in PARTS[sl]){const p=PARTS[sl][k].p;if(p>0&&reqLv(p)>S.lv-up&&reqLv(p)<=S.lv)nw.push(ANI[k].n+' '+SN[sl])}if(nw.length)L.push('New parts unlocked at the shop: '+nw.join(', ')+'.')}
  if(boss=='vend'){S.f.vend=1;S.f.oc=1;if(!S.own.core.includes('over'))S.own.core.push('over');L.push('VEND-0 sputters and drops something heavy: the OVERCLOCK CORE.','KIP: Whoa. I feel... fast. Like, permanently fast. (+25% ATB speed, forever)','Equip the Overclock Core at home. It is not sold anywhere.')}
  if(boss=='halo'){S.f.halo=1;L.push('HALO-9 powers down. Across Harbour City, the glitched machines go quiet.','KIP: We did it, '+nm()+'. You and me. No party, no sidekicks.','KIP: Wait. More signals, further south. Past the Dockyards, the road keeps going...')}
  if(boss=='hboss'){S.f['hb'+S.floor]=1;const lk=regL(S.floor),sl=SLOTS[(S.floor-1)%4];if(S.own[sl].includes(lk)){const c=2000*S.floor;S.cash+=c;L.push('The hidden boss drops a duplicate legendary. Scrapped for $'+c+'.')}else{S.own[sl].push(lk);L.push('LEGENDARY DROP! '+ANI[lk].n+' '+SN[sl]+' ★ (better than the floor set, good for any build). Check Equip parts!')}}

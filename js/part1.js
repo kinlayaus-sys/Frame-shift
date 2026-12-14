@@ -47,9 +47,9 @@ const TI=['I','II','III','IV'],TM=[1,1.6,2.3,3.1],TP=[1,2.4,5,9],SP={head:260,co
 const TB={
  bear:{head:{def:2,hp:6},core:{hp:20,def:3,en:3},arms:{def:1,atk:1,hp:6},legs:{hp:10,def:2}},
  tiger:{head:{atk:3,spd:1},core:{atk:2,hp:8,en:4},arms:{atk:4},legs:{spd:3,atk:1}},
- sting:{head:{atk:2,spd:2,en:3},core:{hp:10,en:8,spd:1},arms:{atk:3,spd:1},legs:{spd:3,def:1,en:2}}};
-const THD={bear:i=>({n:'Hibernate',heal:[.3,.4,.5,.65][i],e:[6,7,8,9][i]}),tiger:i=>({n:'Pounce Strike',m:[1.9,2.3,2.7,3.2][i],e:[6,7,8,9][i]}),sting:i=>({n:'Venom Spit',m:[1.5,1.8,2.1,2.5][i],e:[6,7,8,9][i],pierce:1})};
-const ARM={bear:i=>({n:'Maul Slam',m:[1.3,1.5,1.8,2.1][i],cd:3,stun:1}),tiger:i=>({n:'Rending Claws',m:[.8,.9,1,1.1][i],hits:[2,2,3,3][i],cd:3}),sting:i=>({n:'Stinger Volley',m:[.8,1,1.2,1.4][i],all:1,stun:i>=1?1:0,cd:3})};
+ sting:{head:{atk:2,spd:2,en:3,sa:4},core:{hp:10,en:8,spd:1,sd:4},arms:{atk:3,spd:1,sa:3},legs:{spd:3,def:1,en:2,sd:3}}};
+const THD={bear:i=>({n:'Hibernate',heal:[.3,.4,.5,.65][i],e:[6,7,8,9][i]}),tiger:i=>({n:'Pounce Strike',m:[1.9,2.3,2.7,3.2][i],e:[6,7,8,9][i],ph:1}),sting:i=>({n:'Stinger Volley',m:[.9,1.1,1.3,1.5][i],e:[8,9,10,11][i],all:1,stun:i>=1?1:0})};
+const ARM={bear:i=>({n:'Maul Slam',m:[1.3,1.5,1.8,2.1][i],cd:3,stun:1}),tiger:i=>({n:'Rending Claws',m:[.8,.9,1,1.1][i],hits:[2,2,3,3][i],cd:3}),sting:i=>({n:'Venom Spit',m:[1.5,1.8,2.1,2.5][i],cd:3,pierce:1,sp:1})};
 for(const t in TREES)for(let i=0;i<4;i++){ANI[t+(i+1)]={n:TREES[t].n+' Mk '+TI[i],c:TREES[t].tc[i],d:TREES[t].dk[i],x:'#f2c94c',fam:t,tier:i+1};
  for(const sl of SLOTS){const st={};for(const q in TB[t][sl])st[q]=Math.max(1,Math.round(TB[t][sl][q]*TM[i]));const p={p:Math.round(SP[sl]*TP[i]/10)*10,s:st,tr:t,tier:i+1};
   if(sl=='head')p.t=THD[t](i);if(sl=='arms')p.k=ARM[t](i);if(sl=='core'&&t=='bear'&&i>0)p.pas={shrug:[0,.04,.08,.12][i]};PARTS[sl][t+(i+1)]=p}}
@@ -59,7 +59,7 @@ for(const t in TREES)for(let i=0;i<4;i++)for(const sl of SLOTS){const b=PARTS[sl
 const TSETS={bear:{n:'Bear Fortress',t:[[2,{def:2,hp:8}],[4,{def:4,hp:22,shrug:.03}]]},tiger:{n:'Tiger Fury',t:[[2,{atk:2,spd:1}],[4,{atk:5,spd:3}]]},sting:{n:'Scorpion Venom',t:[[2,{spd:2,en:3}],[4,{atk:3,spd:3,en:8}]]}};
 const FVIS=['hawk','mantis','rhino','turtle','gorilla','scorpion','cheetah','pom','goose','coon','bear','tiger'],FVN={hawk:'Hawk',mantis:'Mantis',rhino:'Rhino',turtle:'Turtle',gorilla:'Gorilla',scorpion:'Scorpion',cheetah:'Cheetah',pom:'Pom',goose:'Goose',coon:'Coon',bear:'Bear',tiger:'Tiger'},FADJ=['Ember','Frost','Storm','Neon','Iron','Velvet','Cobalt','Jade','Solar','Lunar','Rusty','Crimson','Golden','Shadow','Misty','Turbo','Cosmic','Mossy','Chrome','Sunset','Onyx','Coral','Static','Royal'],FROLE=['tiger','bear','sting'];
 function regF(n){const k='F'+n;if(ANI[k])return k;const h=(n*47)%360,vis=FVIS[(n*5+(n>>2))%12],adj=FADJ[(n*7+3)%24],r=FROLE[n%3],nm=adj+' '+FVN[vis],M=3.4+.35*(n-1),gs=1+.1*(n-1);
- ANI[k]={n:nm,c:`hsl(${h},55%,52%)`,d:`hsl(${h},60%,26%)`,x:`hsl(${(h+40)%360},85%,68%)`,fam:k,vis,tier:4};
+ ANI[k]={n:nm,c:`hsl(${h},55%,52%)`,d:`hsl(${h},60%,26%)`,x:`hsl(${(h+40)%360},85%,68%)`,fam:k,role:r,vis,tier:4};
  for(const sl of SLOTS){const st={};for(const q in TB[r][sl])st[q]=Math.max(2,Math.round(TB[r][sl][q]*M));const p={p:Math.round(SP[sl]*9*(1+.3*(n-1))/10)*10,s:st,fl:n};if(sl=='head')p.t=THD[r](3);if(sl=='arms')p.k=ARM[r](3);PARTS[sl][k]=p}
  TSETS[k]={n:nm,t:TSETS[r].t.map(([c,b])=>[c,Object.fromEntries(Object.entries(b).map(([q,v])=>[q,q=='shrug'?v:Math.max(1,Math.round(v*gs))]))])};return k}
 const LN=['Prism','Mythic','Apex','Omega','Eclipse','Zenith','Aurora','Nova'],HBN=['Rogue Terminal','Ghost in the Lift','Sentient Vending Rack','Phantom Admin','Forgotten Backup Bot','Mimic Locker','Broken Jukebox','Cursed Printer'];
@@ -129,7 +129,11 @@ let S=NEW();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const load=()=>{try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.lv)return v}catch(e){}return null};
 const need=l=>Math.round(22*l**1.65);
-function stats(){const L=S.lv-1,s={hp:60+14*L,atk:8+2.5*L,def:4+2*L,spd:10+.7*L,en:20+2.5*L};for(const k of SLOTS){const p=PARTS[k][S.eq[k]].s;for(const q in p)s[q]+=p[q]}const t=S.tr||{};s.atk+=.3*(t.str||0);s.spd+=.3*(t.agi||0);s.hp+=2.5*(t.tgh||0);s.en+=.8*(t.foc||0);for(const x of setBon())for(const q in x.b)if(q!='shrug')s[q]+=x.b[q];for(const q in s)s[q]=Math.round(s[q]);return s}
+/* physical vs special split: bias = [phys atk, special atk, phys def, special def] multipliers on a part's atk/def */
+const BIAS={bear:[.8,.5,1.1,.8],tiger:[1.3,.2,.9,.5],sting:[.4,1.4,.6,1.1],dog:[1,.6,1,.6],mantis:[1.2,.3,1,.4],rhino:[1.1,.3,1.2,.4],gorilla:[1.2,.3,1,.4],cheetah:[1,.5,.8,.6],turtle:[.8,.4,1.2,.8],hawk:[.7,1,.8,.8],scorpion:[.5,1.3,.7,1],goose:[.9,.8,.9,.9],coon:[.8,.6,1,1],pom:[.7,.8,.8,.9],over:[1,1,1,1]},BDEF=[1,.6,1,.6];
+const lab2=q=>({sa:'SP.ATK',sd:'SP.DEF'}[q]||q.toUpperCase());
+function pst(k,sl){const p=PARTS[sl][k],b=p.leg?[1,1,1,1]:(BIAS[ANI[k].role||ANI[k].fam||k]||BDEF),o={};for(const q in p.s){const v=p.s[q];if(q=='atk'){o.atk=(o.atk||0)+Math.round(v*b[0]);o.sa=(o.sa||0)+Math.round(v*b[1])}else if(q=='def'){o.def=(o.def||0)+Math.round(v*b[2]);o.sd=(o.sd||0)+Math.round(v*b[3])}else o[q]=(o[q]||0)+v}for(const q in o)if(!o[q])delete o[q];return o}
+function stats(){const L=S.lv-1,s={hp:60+14*L,atk:8+2.5*L,sa:8+2.5*L,def:4+2*L,sd:4+2*L,spd:10+.7*L,en:20+2.5*L};for(const k of SLOTS){const p=pst(S.eq[k],k);for(const q in p)s[q]+=p[q]}const t=S.tr||{};s.atk+=.3*(t.str||0);s.spd+=.3*(t.agi||0);s.hp+=2.5*(t.tgh||0);s.sd+=.3*(t.tgh||0);s.en+=.8*(t.foc||0);s.sa+=.3*(t.foc||0);for(const x of setBon())for(const q in x.b)if(q!='shrug'){s[q]+=x.b[q];if(q=='atk')s.sa+=x.b[q]*.6;if(q=='def')s.sd+=x.b[q]*.6}for(const q in s)s[q]=Math.round(s[q]);return s}
 
 const ITEMS={potion:{n:'Potion',p:50,t:'hp',v:100,lv:1,d:'Restores 100 HP'},hipotion:{n:'Hi-Potion',p:200,t:'hp',v:300,lv:6,d:'Restores 300 HP'},xpotion:{n:'X-Potion',p:700,t:'hp',v:800,lv:14,d:'Restores 800 HP'},ether:{n:'Ether',p:120,t:'en',v:15,lv:1,d:'Restores 15 EN'},hiether:{n:'Hi-Ether',p:450,t:'en',v:50,lv:8,d:'Restores 50 EN'},phoenix:{n:'Phoenix Down',p:500,t:'rev',lv:5,d:'Auto-revives you once at 30% HP when you are knocked out'},grenade:{n:'Grenade',p:150,t:'dmg',lv:3,d:'Blasts all foes for 50 + 10 per level'},smoke:{n:'Smoke Bomb',p:100,t:'esc',lv:2,d:'Guaranteed escape (not from bosses or duels)'},tent:{n:'Tent',p:350,t:'tent',lv:4,d:'Camp anywhere: full HP and EN (map only)'}};
 const inv=()=>S.items||(S.items={});
@@ -158,8 +162,8 @@ function buildCity(){M.forEach(r=>r.fill('#'));const R=(x0,y0,x1,y1,c)=>{for(let
 const SK=[
  {k:'str',n:'Strength',g:'Barbell Boogie',lv:2,fx:'+0.3 ATK per point',tip:'Mash A to heave the barbell overhead! 3 lifts to win.'},
  {k:'agi',n:'Agility',g:'Hurdle Hustle',lv:4,fx:'+0.3 SPD per point',tip:'Press A to jump each hurdle as it reaches you.'},
- {k:'tgh',n:'Toughness',g:'Brace Yourself',lv:6,fx:'+2.5 HP per point',tip:'Press A when the marker is in the green. 3 rounds.'},
- {k:'foc',n:'Focus',g:'Zen Blink',lv:8,fx:'+0.8 EN per point',tip:'Wait for GO, then press A fast. Not early! 3 rounds.'}];
+ {k:'tgh',n:'Toughness',g:'Brace Yourself',lv:6,fx:'+2.5 HP, +0.3 SP.DEF per point',tip:'Press A when the marker is in the green. 3 rounds.'},
+ {k:'foc',n:'Focus',g:'Zen Blink',lv:8,fx:'+0.8 EN, +0.3 SP.ATK per point',tip:'Wait for GO, then press A fast. Not early! 3 rounds.'}];
 const trP=k=>(S.tr&&S.tr[k])||0,trCap=sk=>Math.max(0,(S.lv-sk.lv+1)*2),trCost=sk=>{const p=trP(sk.k);return Math.round((250+60*p+14*p*p)/50)*50};
 const NPCS=[
  {id:'nia',name:'Newbie Nia',x:10,y:9,g:'girl',pal:{j:'#e0409a',p:'#2a2a3a',h:'#2a1a40'},z:'n',L:2,es:['vac'],xpx:3,
